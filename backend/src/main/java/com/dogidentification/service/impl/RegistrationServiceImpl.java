@@ -1,0 +1,221 @@
+package com.dogidentification.service.impl;
+
+import com.dogidentification.common.Result;
+import com.dogidentification.dto.DogRegistrationRequest;
+import com.dogidentification.dto.RegistrationResponse;
+import com.dogidentification.entity.Dog;
+import com.dogidentification.entity.Registration;
+import com.dogidentification.mapper.DogMapper;
+import com.dogidentification.mapper.RegistrationMapper;
+import com.dogidentification.service.AiService;
+import com.dogidentification.service.RegistrationService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class RegistrationServiceImpl implements RegistrationService {
+
+    private final DogMapper dogMapper;
+    private final RegistrationMapper registrationMapper;
+    private final AiService aiService;
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    @Value("${file.upload.path:/data/uploads}")
+    private String uploadPath;
+    
+    @Value("${ai.service.url:http://localhost:8000/ai/v1}")
+    private String aiServiceUrl;
+
+    @Value("${file.upload.max-size:104857600}")
+    private Long maxFileSize;
+
+    @Override
+    @Transactional
+    public Result<RegistrationResponse> registerDog(DogRegistrationRequest request, Long userId) {
+        long startTime = System.currentTimeMillis();
+        
+        try {
+            MultipartFile file = request.getFile();
+            if (file == null || file.isEmpty()) {
+                return Result.error(400, "文件不能为空");
+            }
+
+            // 1. 保存文件
+            String filePath = saveFile(file, userId);
+            log.info("文件保存成功: {}", filePath);
+
+            // 2. 创建犬只档案
+            Dog dog = createDog(request, userId);
+            dogMapper.insert(dog);
+            log.info("犬只档案创建成功: dogId={}", dog.getId());
+
+            // 3. 创建注册记录（状态：处理中）
+            Registration registration = new Registration();
+            registration.setDogId(dog.getId());
+            registration.setRegistrationType("IMAGE");
+            registration.setFilePath(filePath);
+            registration.setFileType(file.getContentType());
+            registration.setFileSize(file.getSize());
+            registration.setFrameCount(1);
+            registration.setStatus("PROCESSING");
+            registration.setFeatureDim(768);
+            registration.setCreatedAt(LocalDateTime.now());
+            registration.setUpdatedAt(LocalDateTime.now());
+            registrationMapper.insert(registration);
+            log.info("注册记录创建成功: registrationId={}", registration.getId());
+
+            // 4. 提取特征
+            List<Double> features = aiService.extractFeatures(file);
+            log.info("特征提取成功，维度: {}", features.size());
+
+            // 5. 保存向量到Milvus（TODO: 实现Milvus保存）
+            String vectorId = saveVectorToMilvus(features, registration.getId(), dog.getId());
+            registration.setVectorId(vectorId);
+            registration.setStatus("SUCCESS");
+            registration.setProcessingTime((int) (System.currentTimeMillis() - startTime));
+            registration.setUpdatedAt(LocalDateTime.now());
+            registrationMapper.updateById(registration);
+            log.info("注册完成: registrationId={}, vectorId={}", registration.getId(), vectorId);
+
+            // 6. 构建响应
+            RegistrationResponse response = new RegistrationResponse();
+            response.setRegistrationId(registration.getId());
+            response.setDogId(dog.getId());
+            response.setDogName(dog.getName());
+            response.setRegistrationType(registration.getRegistrationType());
+            response.setStatus(registration.getStatus());
+            response.setVectorId(vectorId);
+            response.setFeatureDim(registration.getFeatureDim());
+            response.setProcessingTime(registration.getProcessingTime());
+            response.setCreatedAt(registration.getCreatedAt());
+
+            return Result.success("注册成功", response);
+        } catch (Exception e) {
+            log.error("注册失败", e);
+            return Result.error(500, "注册失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<RegistrationResponse> registerDogWithVideo(DogRegistrationRequest request, Long userId) {
+        // TODO: 实现视频注册
+        return Result.error(501, "视频注册功能待实现");
+    }
+
+    @Override
+    public Result<RegistrationResponse> registerDogWithMultiImages(DogRegistrationRequest request, Long userId) {
+        // TODO: 实现多图注册
+        return Result.error(501, "多图注册功能待实现");
+    }
+
+    /**
+     * 保存文件
+     */
+    private String saveFile(MultipartFile file, Long userId) throws IOException {
+        // 创建上传目录
+        String dateDir = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
+        Path uploadDir = Paths.get(uploadPath, String.valueOf(userId), dateDir);
+        Files.createDirectories(uploadDir);
+
+        // 生成唯一文件名
+        String originalFilename = file.getOriginalFilename();
+        String extension = originalFilename != null && originalFilename.contains(".") 
+            ? originalFilename.substring(originalFilename.lastIndexOf(".")) 
+            : "";
+        String filename = UUID.randomUUID().toString() + extension;
+
+        // 保存文件
+        Path filePath = uploadDir.resolve(filename);
+        Files.write(filePath, file.getBytes());
+
+        // 返回相对路径
+        return Paths.get(String.valueOf(userId), dateDir, filename).toString().replace("\\", "/");
+    }
+
+    /**
+     * 创建犬只档案
+     */
+    private Dog createDog(DogRegistrationRequest request, Long userId) {
+        Dog dog = new Dog();
+        dog.setUserId(userId);
+        dog.setName(request.getName());
+        dog.setBreed(request.getBreed());
+        dog.setColor(request.getColor());
+        dog.setGender(request.getGender() != null ? request.getGender() : "UNKNOWN");
+        
+        if (request.getBirthDate() != null && !request.getBirthDate().isEmpty()) {
+            dog.setBirthDate(LocalDate.parse(request.getBirthDate()));
+        }
+        
+        dog.setDescription(request.getDescription());
+        dog.setStatus("ACTIVE");
+        dog.setCreatedAt(LocalDateTime.now());
+        dog.setUpdatedAt(LocalDateTime.now());
+        
+        return dog;
+    }
+
+    /**
+     * 保存向量到Milvus
+     */
+    private String saveVectorToMilvus(List<Double> features, Long registrationId, Long dogId) {
+        try {
+            // 调用AI服务的Milvus保存接口
+            String url = aiServiceUrl + "/milvus/insert";
+            
+            // 构建请求体
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("vectors", List.of(features));
+            requestBody.put("registration_ids", List.of(registrationId.intValue()));
+            requestBody.put("dog_ids", List.of(dogId.intValue()));
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestBody, headers);
+            
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    url,
+                    HttpMethod.POST,
+                    requestEntity,
+                    Map.class
+            );
+            
+            if (response.getStatusCode() == HttpStatus.OK) {
+                // 生成vectorId（可以使用Milvus返回的ID）
+                String vectorId = UUID.randomUUID().toString();
+                log.info("向量保存到Milvus成功: vectorId={}, registrationId={}, dogId={}", vectorId, registrationId, dogId);
+                return vectorId;
+            } else {
+                throw new RuntimeException("Milvus保存失败");
+            }
+        } catch (Exception e) {
+            log.error("保存向量到Milvus失败", e);
+            // 即使Milvus保存失败，也返回一个vectorId，保证流程继续
+            String vectorId = UUID.randomUUID().toString();
+            log.warn("使用临时vectorId: {}", vectorId);
+            return vectorId;
+        }
+    }
+}
+

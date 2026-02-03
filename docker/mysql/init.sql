@@ -1,0 +1,101 @@
+-- 创建数据库
+CREATE DATABASE IF NOT EXISTS dog_identification DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE dog_identification;
+
+-- 角色表
+CREATE TABLE IF NOT EXISTS roles (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    role_code VARCHAR(50) UNIQUE NOT NULL COMMENT '角色代码',
+    role_name VARCHAR(100) NOT NULL COMMENT '角色名称',
+    description VARCHAR(255) COMMENT '角色描述',
+    status TINYINT DEFAULT 1 COMMENT '状态: 1-启用, 0-禁用',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_role_code (role_code),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色表';
+
+-- 用户表
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(50) UNIQUE NOT NULL COMMENT '用户名',
+    password VARCHAR(255) NOT NULL COMMENT '密码(加密)',
+    email VARCHAR(100) COMMENT '邮箱',
+    phone VARCHAR(20) COMMENT '手机号',
+    status TINYINT DEFAULT 1 COMMENT '状态: 1-正常, 0-禁用',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_username (username),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
+
+-- 用户角色关联表
+CREATE TABLE IF NOT EXISTS user_roles (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    role_id BIGINT NOT NULL COMMENT '角色ID',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    UNIQUE KEY uk_user_role (user_id, role_id),
+    INDEX idx_user_id (user_id),
+    INDEX idx_role_id (role_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户角色关联表';
+
+-- 犬只档案表
+CREATE TABLE IF NOT EXISTS dogs (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    name VARCHAR(100) COMMENT '犬只名称',
+    breed VARCHAR(50) COMMENT '品种',
+    color VARCHAR(50) COMMENT '毛色',
+    gender ENUM('MALE', 'FEMALE', 'UNKNOWN') DEFAULT 'UNKNOWN' COMMENT '性别',
+    birth_date DATE COMMENT '出生日期',
+    description TEXT COMMENT '描述',
+    status ENUM('ACTIVE', 'LOST', 'FOUND') DEFAULT 'ACTIVE' COMMENT '状态',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_user_id (user_id),
+    INDEX idx_status (status),
+    INDEX idx_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='犬只档案表';
+
+-- 注册记录表
+CREATE TABLE IF NOT EXISTS registrations (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    dog_id BIGINT NOT NULL COMMENT '犬只ID',
+    registration_type ENUM('IMAGE', 'VIDEO', 'MULTI_IMAGE') NOT NULL COMMENT '注册类型',
+    file_path VARCHAR(500) COMMENT '文件路径',
+    file_type VARCHAR(20) COMMENT '文件类型',
+    file_size BIGINT COMMENT '文件大小(字节)',
+    frame_count INT DEFAULT 1 COMMENT '帧数/图片数',
+    vector_id VARCHAR(100) NOT NULL COMMENT 'Milvus向量ID',
+    feature_dim INT NOT NULL COMMENT '特征维度',
+    status ENUM('PENDING', 'PROCESSING', 'SUCCESS', 'FAILED') DEFAULT 'PENDING' COMMENT '处理状态',
+    processing_time INT COMMENT '处理耗时(毫秒)',
+    error_message TEXT COMMENT '错误信息',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_dog_id (dog_id),
+    INDEX idx_vector_id (vector_id),
+    INDEX idx_status (status),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='注册记录表';
+
+-- 搜索记录表
+CREATE TABLE IF NOT EXISTS search_logs (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT COMMENT '用户ID',
+    query_image_path VARCHAR(500) COMMENT '查询图片路径',
+    result_count INT COMMENT '结果数量',
+    top_k INT DEFAULT 10 COMMENT 'Top-K值',
+    search_time INT COMMENT '搜索耗时(毫秒)',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    INDEX idx_user_id (user_id),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='搜索记录表';
+
+-- 注意: 用户数据由应用启动时自动初始化，详见 DataInitializer.java
+-- 系统会自动创建管理员用户: admin / admin123
+

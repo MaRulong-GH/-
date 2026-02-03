@@ -1,0 +1,15 @@
+package com.dogidentification.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.dogidentification.entity.Registration;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Mapper;
+
+@Mapper
+public interface RegistrationMapper extends BaseMapper<Registration> {
+
+    @Select("SELECT * FROM registrations WHERE dog_id = #{dogId} ORDER BY created_at DESC LIMIT 1")
+    Registration selectLatestByDogId(@Param("dogId") Long dogId);
+}
+
