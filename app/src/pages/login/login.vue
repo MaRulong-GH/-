@@ -164,53 +164,69 @@ const goToRegister = () => {
 }
 
 .login-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: 96rpx;
-  line-height: 96rpx;
-  margin-top: 20rpx;
-  font-size: 34rpx;
+  height: 100rpx;
+  margin-top: 30rpx;
+  font-size: 36rpx;
   font-weight: 600;
+  letter-spacing: 8rpx;
+  border-radius: 50rpx;
 }
 
 .divider {
   display: flex;
   align-items: center;
-  margin: 40rpx 0;
+  margin: 50rpx 0;
 }
 
 .divider-line {
   flex: 1;
   height: 2rpx;
-  background: #e5e5e5;
+  background: #e8e8e8;
 }
 
 .divider-text {
-  padding: 0 24rpx;
+  padding: 0 30rpx;
   font-size: 26rpx;
   color: #999999;
 }
 
 .btn-register {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: 96rpx;
-  line-height: 96rpx;
+  height: 100rpx;
   font-size: 34rpx;
   font-weight: 600;
   background: #ffffff;
   color: #3b82f6;
   border: 2rpx solid #3b82f6;
-  border-radius: 16rpx;
+  border-radius: 50rpx;
+  transition: all 0.3s ease;
+}
+
+.btn-register::after {
+  border: none;
+}
+
+.btn-register:active {
+  background: #f0f7ff;
+  transform: scale(0.98);
 }
 
 .register-link {
   text-align: center;
-  margin-top: 40rpx;
+  margin-top: 50rpx;
   font-size: 28rpx;
   color: #666666;
 }
 
 .link-text {
   color: #3b82f6;
-  font-weight: 500;
+  font-weight: 600;
 }
 </style>

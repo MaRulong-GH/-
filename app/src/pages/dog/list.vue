@@ -231,12 +231,29 @@ onShow(() => {
 }
 
 .add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: linear-gradient(135deg, #3b82f6, #2563eb);
   color: #ffffff;
   font-size: 28rpx;
-  padding: 16rpx 32rpx;
-  border-radius: 30rpx;
+  font-weight: 500;
+  padding: 0 36rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  border-radius: 32rpx;
   border: none;
+  box-shadow: 0 6rpx 16rpx rgba(59, 130, 246, 0.3);
+  transition: all 0.3s ease;
+}
+
+.add-btn::after {
+  border: none;
+}
+
+.add-btn:active {
+  transform: scale(0.96);
+  opacity: 0.9;
 }
 
 /* 宠物列表 */
@@ -370,25 +387,30 @@ onShow(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 120rpx 0;
+  padding: 140rpx 0;
+  background: #ffffff;
+  border-radius: 24rpx;
+  margin-top: 40rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.06);
 }
 
 .empty-icon {
-  font-size: 120rpx;
+  font-size: 140rpx;
   margin-bottom: 30rpx;
 }
 
 .empty-text {
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #666666;
-  margin-bottom: 40rpx;
+  margin-bottom: 50rpx;
 }
 
 .empty-btn {
-  width: 400rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  font-size: 30rpx;
+  width: 360rpx;
+  height: 96rpx;
+  line-height: 96rpx;
+  font-size: 32rpx;
+  border-radius: 48rpx;
 }
 
 /* 加载中 */

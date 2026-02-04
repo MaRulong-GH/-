@@ -294,21 +294,37 @@ const viewDetail = (item: SearchResult) => {
 
 .preview-actions {
   display: flex;
-  gap: 20rpx;
+  gap: 24rpx;
   width: 100%;
 }
 
 .preview-actions button {
   flex: 1;
-  height: 88rpx;
-  line-height: 88rpx;
-  font-size: 30rpx;
-  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96rpx;
+  font-size: 32rpx;
+  font-weight: 500;
+  border-radius: 48rpx;
 }
 
-.btn-secondary {
+.preview-actions button::after {
+  border: none;
+}
+
+.preview-actions .btn-secondary {
   background: #f3f4f6;
   color: #666666;
+  border: none;
+}
+
+.preview-actions .btn-secondary:active {
+  background: #e5e7eb;
+}
+
+.preview-actions .btn-primary {
+  box-shadow: 0 8rpx 20rpx rgba(59, 130, 246, 0.3);
 }
 
 /* 搜索结果 */

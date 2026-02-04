@@ -218,23 +218,27 @@ const goToLogin = () => {
 }
 
 .register-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: 96rpx;
-  line-height: 96rpx;
-  margin-top: 20rpx;
-  font-size: 34rpx;
+  height: 100rpx;
+  margin-top: 30rpx;
+  font-size: 36rpx;
   font-weight: 600;
+  letter-spacing: 8rpx;
+  border-radius: 50rpx;
 }
 
 .login-link {
   text-align: center;
-  margin-top: 40rpx;
+  margin-top: 50rpx;
   font-size: 28rpx;
   color: #666666;
 }
 
 .link-text {
   color: #3b82f6;
-  font-weight: 500;
+  font-weight: 600;
 }
 </style>

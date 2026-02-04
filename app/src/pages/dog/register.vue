@@ -373,16 +373,20 @@ onLoad((options) => {
 
 /* 提交按钮 */
 .submit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: 96rpx;
-  line-height: 96rpx;
+  height: 100rpx;
   font-size: 34rpx;
   font-weight: 600;
   margin-bottom: 30rpx;
+  border-radius: 50rpx;
 }
 
 .submit-btn[disabled] {
-  background: #9ca3af;
+  background: linear-gradient(135deg, #9ca3af, #6b7280);
+  box-shadow: none;
 }
 
 /* 提示 */

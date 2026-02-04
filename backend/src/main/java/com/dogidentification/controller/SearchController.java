@@ -168,6 +168,12 @@ public class SearchController {
 
             // 按相似度降序
             finalResults.sort(Comparator.comparing(FindOwnerResult::getSimilarity).reversed());
+            //过滤相似的大于0.9的，前5个
+            finalResults = finalResults.stream()
+                    .filter(result -> result.getSimilarity() > 0.85)  // 过滤相似度大于 0.9 的结果
+                    .sorted(Comparator.comparing(FindOwnerResult::getSimilarity).reversed())  // 按相似度降序排序
+                    .limit(5)  // 只保留前 5 个结果
+                    .collect(Collectors.toList());  // 收集为新的列表
 
             Map<String, Object> respData = new HashMap<>();
             respData.put("results", finalResults);

@@ -221,27 +221,30 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   background: #ffffff;
-  border-radius: 20rpx;
-  padding: 60rpx 40rpx;
+  border-radius: 24rpx;
+  padding: 80rpx 40rpx 60rpx;
   margin-bottom: 30rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.06);
 }
 
 .login-icon {
-  font-size: 80rpx;
-  margin-bottom: 20rpx;
+  font-size: 100rpx;
+  margin-bottom: 24rpx;
+  opacity: 0.9;
 }
 
 .login-text {
-  font-size: 30rpx;
+  font-size: 32rpx;
   color: #666666;
-  margin-bottom: 30rpx;
+  margin-bottom: 40rpx;
 }
 
 .login-btn {
-  width: 300rpx;
-  height: 80rpx;
-  line-height: 80rpx;
-  font-size: 30rpx;
+  width: 320rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 32rpx;
+  border-radius: 44rpx;
 }
 
 /* 菜单 */
@@ -288,16 +291,31 @@ onMounted(() => {
 /* 退出登录 */
 .logout-section {
   margin-top: 60rpx;
+  padding: 0 20rpx;
 }
 
 .logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 96rpx;
-  line-height: 96rpx;
   background: #ffffff;
   color: #ef4444;
   font-size: 32rpx;
-  border-radius: 16rpx;
+  font-weight: 500;
+  border-radius: 50rpx;
+  border: 2rpx solid #fee2e2;
+  box-shadow: 0 4rpx 16rpx rgba(239, 68, 68, 0.1);
+  transition: all 0.3s ease;
+}
+
+.logout-btn::after {
   border: none;
+}
+
+.logout-btn:active {
+  background: #fef2f2;
+  transform: scale(0.98);
 }
 </style>

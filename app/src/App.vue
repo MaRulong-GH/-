@@ -54,16 +54,79 @@ page {
 
 /* 按钮样式 */
 .btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: linear-gradient(135deg, #3b82f6, #2563eb);
   color: #ffffff;
   border: none;
-  border-radius: 16rpx;
+  border-radius: 50rpx;
   font-size: 32rpx;
-  padding: 24rpx 0;
+  font-weight: 500;
+  padding: 0;
+  text-align: center;
+  box-shadow: 0 8rpx 24rpx rgba(59, 130, 246, 0.35);
+  transition: all 0.3s ease;
+}
+
+.btn-primary::after {
+  border: none;
 }
 
 .btn-primary:active {
-  opacity: 0.8;
+  transform: scale(0.98);
+  opacity: 0.9;
+  box-shadow: 0 4rpx 12rpx rgba(59, 130, 246, 0.25);
+}
+
+/* 次要按钮 */
+.btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  color: #3b82f6;
+  border: 2rpx solid #3b82f6;
+  border-radius: 50rpx;
+  font-size: 32rpx;
+  font-weight: 500;
+  padding: 0;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.btn-secondary::after {
+  border: none;
+}
+
+.btn-secondary:active {
+  background: #f0f7ff;
+  transform: scale(0.98);
+}
+
+/* 危险按钮 */
+.btn-danger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  color: #ef4444;
+  border: 2rpx solid #ef4444;
+  border-radius: 50rpx;
+  font-size: 32rpx;
+  font-weight: 500;
+  padding: 0;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.btn-danger::after {
+  border: none;
+}
+
+.btn-danger:active {
+  background: #fef2f2;
+  transform: scale(0.98);
 }
 
 /* 卡片样式 */
