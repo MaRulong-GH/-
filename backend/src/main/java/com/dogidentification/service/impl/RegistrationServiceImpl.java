@@ -74,6 +74,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             Registration registration = new Registration();
             registration.setDogId(dog.getId());
             registration.setRegistrationType("IMAGE");
+            // 设置向量类型：NOSE(鼻纹/正面照) 或 BODY(全身照)
+            String vectorType = request.getVectorType();
+            registration.setVectorType(vectorType != null ? vectorType : "BODY");
             registration.setFilePath(filePath);
             registration.setFileType(file.getContentType());
             registration.setFileSize(file.getSize());
@@ -83,7 +86,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             registration.setCreatedAt(LocalDateTime.now());
             registration.setUpdatedAt(LocalDateTime.now());
             registrationMapper.insert(registration);
-            log.info("注册记录创建成功: registrationId={}", registration.getId());
+            log.info("注册记录创建成功: registrationId={}, vectorType={}", registration.getId(), registration.getVectorType());
 
             // 4. 提取特征
             List<Double> features = aiService.extractFeatures(file);
@@ -124,6 +127,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     @Override
+    @Transactional
     public Result<RegistrationResponse> registerDogWithMultiImages(DogRegistrationRequest request, Long userId) {
         // TODO: 实现多图注册
         return Result.error(501, "多图注册功能待实现");

@@ -59,8 +59,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
+import { getUserInfo } from '../../api/user'
+import { logout as logoutApi } from '../../api/auth'
 
 const userStore = useUserStore()
 
@@ -73,6 +76,20 @@ const roleText = computed(() => {
   if (userStore.isAdmin) return '管理员'
   return '普通用户'
 })
+
+// 获取最新用户信息
+const fetchUserInfo = async () => {
+  if (!userStore.isLoggedIn) return
+  
+  try {
+    const res = await getUserInfo()
+    if (res.data) {
+      userStore.updateUserInfo(res.data)
+    }
+  } catch (error) {
+    console.error('获取用户信息失败', error)
+  }
+}
 
 // 跳转登录
 const goToLogin = () => {
@@ -116,14 +133,35 @@ const handleLogout = () => {
   uni.showModal({
     title: '确认退出',
     content: '确定要退出登录吗？',
-    success: (res) => {
+    success: async (res) => {
       if (res.confirm) {
+        try {
+          await logoutApi()
+        } catch (e) {
+          // 忽略退出接口错误
+        }
+        // 清除用户状态和所有缓存
         userStore.logout()
+        
+        // 跳转到首页，清除所有页面数据
+        uni.reLaunch({ 
+          url: '/pages/index/index' 
+        })
+        
         uni.showToast({ title: '已退出登录', icon: 'success' })
       }
     }
   })
 }
+
+// 页面显示时刷新用户信息
+onShow(() => {
+  fetchUserInfo()
+})
+
+onMounted(() => {
+  fetchUserInfo()
+})
 </script>
 
 <style scoped>

@@ -46,13 +46,30 @@ export const useUserStore = defineStore('user', () => {
     uni.setStorageSync('userInfo', JSON.stringify(newUserInfo))
   }
 
-  // 登出
+  // 登出 - 清除所有缓存数据
   function logout() {
     token.value = ''
     userInfo.value = null
     
-    uni.removeStorageSync('token')
-    uni.removeStorageSync('userInfo')
+    // 清除所有存储的数据
+    try {
+      uni.clearStorageSync()
+      console.log('已清除所有缓存数据')
+    } catch (e) {
+      // 如果 clearStorageSync 失败，逐个清除
+      console.warn('clearStorageSync 失败，尝试逐个清除:', e)
+      uni.removeStorageSync('token')
+      uni.removeStorageSync('userInfo')
+      // 清除其他可能的缓存
+      const keys = ['dogs', 'searchHistory', 'selectedImage', 'formData']
+      keys.forEach(key => {
+        try {
+          uni.removeStorageSync(key)
+        } catch (err) {
+          // 忽略单个key清除失败
+        }
+      })
+    }
   }
 
   // 更新用户信息

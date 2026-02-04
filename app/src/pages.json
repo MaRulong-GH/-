@@ -65,6 +65,15 @@
       }
     },
     {
+      "path": "pages/dog/camera",
+      "style": {
+        "navigationBarTitleText": "拍摄照片",
+        "navigationBarBackgroundColor": "#000000",
+        "navigationBarTextStyle": "white",
+        "navigationStyle": "custom"
+      }
+    },
+    {
       "path": "pages/user/profile",
       "style": {
         "navigationBarTitleText": "个人中心",
@@ -90,26 +99,26 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "iconPath": "static/tabbar/home.png",
-        "selectedIconPath": "static/tabbar/home-active.png",
+        "iconPath": "static/tabbar/home.svg",
+        "selectedIconPath": "static/tabbar/home-active.svg",
         "text": "首页"
       },
       {
         "pagePath": "pages/search/search",
-        "iconPath": "static/tabbar/search.png",
-        "selectedIconPath": "static/tabbar/search-active.png",
+        "iconPath": "static/tabbar/search.svg",
+        "selectedIconPath": "static/tabbar/search-active.svg",
         "text": "寻主"
       },
       {
         "pagePath": "pages/dog/list",
-        "iconPath": "static/tabbar/pet.png",
-        "selectedIconPath": "static/tabbar/pet-active.png",
+        "iconPath": "static/tabbar/pet.svg",
+        "selectedIconPath": "static/tabbar/pet-active.svg",
         "text": "宠物"
       },
       {
         "pagePath": "pages/user/profile",
-        "iconPath": "static/tabbar/user.png",
-        "selectedIconPath": "static/tabbar/user-active.png",
+        "iconPath": "static/tabbar/user.svg",
+        "selectedIconPath": "static/tabbar/user-active.svg",
         "text": "我的"
       }
     ]

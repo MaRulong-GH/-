@@ -1,42 +1,61 @@
 <template>
   <view class="page">
     <!-- 宠物信息卡片 -->
-    <view class="info-card" v-if="dog">
-      <view class="info-header">
-        <view class="avatar">
-          <text class="avatar-emoji">🐕</text>
-        </view>
-        <view class="basic-info">
-          <text class="dog-name">{{ dog.name }}</text>
-          <view class="dog-status" :class="statusClass">
-            {{ statusText }}
+    <view class="dog-card" v-if="dog">
+      <!-- 左侧图片 -->
+      <view class="card-image">
+        <image 
+          v-if="dog.imagePath && dog.imagePath.trim()" 
+          :src="getImageUrl(dog.imagePath)" 
+          mode="aspectFill" 
+          class="dog-photo"
+          @error="handleImageError"
+          @load="handleImageLoad"
+        />
+        <view v-else class="dog-photo-placeholder">🐕</view>
+      </view>
+      
+      <!-- 右侧信息 -->
+      <view class="card-content">
+        <!-- 犬只信息 -->
+        <view class="info-section">
+          <view class="section-title">犬只信息</view>
+          <view class="info-grid">
+            <view class="info-item">
+              <text class="info-label">犬只ID</text>
+              <text class="info-value">{{ dog.id }}</text>
+            </view>
+            <view class="info-item">
+              <text class="info-label">犬只名称</text>
+              <text class="info-value primary">{{ dog.name }}</text>
+            </view>
+            <view class="info-item">
+              <text class="info-label">品种</text>
+              <text class="info-value">{{ dog.breed || '未知' }}</text>
+            </view>
+            <view class="info-item">
+              <text class="info-label">毛色</text>
+              <text class="info-value">{{ dog.color || '未知' }}</text>
+            </view>
+            <view class="info-item">
+              <text class="info-label">性别</text>
+              <text class="info-value">{{ genderText }}</text>
+            </view>
+            <view class="info-item">
+              <text class="info-label">状态</text>
+              <text class="info-value status" :class="'status-' + (dog.status || 'ACTIVE')">
+                {{ statusText }}
+              </text>
+            </view>
           </view>
         </view>
       </view>
-
-      <view class="info-list">
-        <view class="info-item">
-          <text class="info-label">品种</text>
-          <text class="info-value">{{ dog.breed || '未知' }}</text>
-        </view>
-        <view class="info-item">
-          <text class="info-label">毛色</text>
-          <text class="info-value">{{ dog.color || '未知' }}</text>
-        </view>
-        <view class="info-item">
-          <text class="info-label">性别</text>
-          <text class="info-value">{{ genderText }}</text>
-        </view>
-        <view class="info-item">
-          <text class="info-label">出生日期</text>
-          <text class="info-value">{{ dog.birthDate || '未知' }}</text>
-        </view>
-      </view>
-
-      <view class="description" v-if="dog.description">
-        <text class="desc-label">描述</text>
-        <text class="desc-content">{{ dog.description }}</text>
-      </view>
+    </view>
+    
+    <!-- 描述信息 -->
+    <view class="desc-card" v-if="dog && dog.description">
+      <view class="section-title">描述信息</view>
+      <text class="desc-content">{{ dog.description }}</text>
     </view>
 
     <!-- 操作按钮 -->
@@ -50,10 +69,20 @@
     <!-- 联系主人（搜索结果页面） -->
     <view class="contact-section" v-if="isFromSearch && dog">
       <view class="contact-title">联系主人</view>
-      <view class="contact-info" v-if="dog.ownerPhone">
-        <text class="contact-label">电话：</text>
-        <text class="contact-value">{{ dog.ownerPhone }}</text>
-        <button class="call-btn" @click="makeCall">拨打</button>
+      <view class="contact-list" v-if="dog.ownerPhone || dog.ownerEmail || dog.ownerName">
+        <view class="contact-item" v-if="dog.ownerName">
+          <text class="contact-label">姓名：</text>
+          <text class="contact-value">{{ dog.ownerName }}</text>
+        </view>
+        <view class="contact-item" v-if="dog.ownerPhone">
+          <text class="contact-label">电话：</text>
+          <text class="contact-value">{{ dog.ownerPhone }}</text>
+          <button class="call-btn" @click="makeCall">拨打</button>
+        </view>
+        <view class="contact-item" v-if="dog.ownerEmail">
+          <text class="contact-label">邮箱：</text>
+          <text class="contact-value">{{ dog.ownerEmail }}</text>
+        </view>
       </view>
       <view class="contact-hint" v-else>
         主人暂未公开联系方式
@@ -66,6 +95,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getDogDetail, deleteDog } from '../../api/dog'
+import { getImageUrl } from '../../utils/request'
 
 interface DogDetail {
   id: number
@@ -77,7 +107,10 @@ interface DogDetail {
   description?: string
   status?: string
   ownerPhone?: string
+  ownerName?: string
+  ownerEmail?: string
   hasRegistration?: boolean
+  imagePath?: string
 }
 
 const dog = ref<DogDetail | null>(null)
@@ -111,13 +144,32 @@ const statusClass = computed(() => ({
 
 const hasRegistration = computed(() => dog.value?.hasRegistration)
 
-// 加载详情
+// 图片加载成功
+const handleImageLoad = () => {
+  console.log('图片加载成功:', dog.value?.imagePath)
+}
+
+// 图片加载错误
+const handleImageError = (e: any) => {
+  console.error('图片加载失败:', {
+    imagePath: dog.value?.imagePath,
+    fullUrl: dog.value?.imagePath ? getImageUrl(dog.value.imagePath) : '无路径',
+    error: e
+  })
+  // 图片加载失败时，隐藏图片显示占位符
+  if (dog.value) {
+    dog.value.imagePath = ''
+  }
+}
+
+// 加载详情（从我的宠物进入时）
 const loadDetail = async () => {
-  if (!dogId.value) return
+  if (!dogId.value || isFromSearch.value) return
   
   loading.value = true
   try {
     const res = await getDogDetail(dogId.value)
+    console.log('详情数据:', res.data)
     dog.value = res.data
   } catch (error) {
     console.error('加载失败', error)
@@ -127,10 +179,19 @@ const loadDetail = async () => {
   }
 }
 
-// 跳转注册
+// 跳转注册 - 现在需要传递完整表单数据
 const goToRegister = () => {
+  if (!dog.value) return
+  const formData = encodeURIComponent(JSON.stringify({
+    name: dog.value.name,
+    breed: dog.value.breed || '',
+    color: dog.value.color || '',
+    gender: dog.value.gender || 'UNKNOWN',
+    birthDate: dog.value.birthDate || '',
+    description: dog.value.description || ''
+  }))
   uni.navigateTo({
-    url: `/pages/dog/register?id=${dogId.value}&name=${encodeURIComponent(dog.value?.name || '')}`
+    url: `/pages/dog/register?formData=${formData}`
   })
 }
 
@@ -169,13 +230,66 @@ onLoad((options) => {
   if (options?.id) {
     dogId.value = parseInt(options.id)
   }
+  
   if (options?.from === 'search') {
     isFromSearch.value = true
+    // 从搜索结果进入，解析搜索数据
+    if (options?.searchData) {
+      try {
+        const searchData = JSON.parse(decodeURIComponent(options.searchData))
+        console.log('从搜索结果传递的数据:', searchData)
+        // 将搜索结果映射到详情数据
+        dog.value = {
+          id: searchData.dogId,
+          name: searchData.dogName,
+          breed: searchData.breed,
+          color: searchData.color,
+          status: searchData.status,
+          ownerPhone: searchData.ownerPhone,
+          ownerName: searchData.ownerName,
+          ownerEmail: searchData.ownerEmail,
+          imagePath: searchData.dogImagePath || searchData.imagePath
+        }
+        console.log('详情页数据（搜索来源）:', dog.value)
+        console.log('图片路径:', dog.value.imagePath)
+        console.log('完整图片URL:', dog.value.imagePath ? getImageUrl(dog.value.imagePath) : '无图片')
+      } catch (e) {
+        console.error('解析搜索数据失败', e)
+      }
+    }
+  } else if (options?.dogData) {
+    // 从我的宠物列表进入，解析传递的数据
+    try {
+      const dogData = JSON.parse(decodeURIComponent(options.dogData))
+      console.log('从列表页传递的数据:', dogData)
+      dog.value = {
+        id: dogData.id,
+        name: dogData.name,
+        breed: dogData.breed,
+        color: dogData.color,
+        gender: dogData.gender,
+        status: dogData.status,
+        birthDate: dogData.birthDate,
+        description: dogData.description,
+        imagePath: dogData.imagePath,
+        hasRegistration: !!dogData.imagePath
+      }
+      console.log('详情页数据:', dog.value)
+      console.log('图片路径:', dog.value.imagePath)
+      console.log('完整图片URL:', dog.value.imagePath ? getImageUrl(dog.value.imagePath) : '无图片')
+    } catch (e) {
+      console.error('解析宠物数据失败', e)
+      // 解析失败时尝试从API加载
+      loadDetail()
+    }
   }
 })
 
 onMounted(() => {
-  loadDetail()
+  // 如果没有数据，尝试从API加载
+  if (!dog.value && !isFromSearch.value) {
+    loadDetail()
+  }
 })
 </script>
 
@@ -186,104 +300,122 @@ onMounted(() => {
   padding: 30rpx;
 }
 
-/* 信息卡片 */
-.info-card {
-  background: #ffffff;
-  border-radius: 20rpx;
-  padding: 30rpx;
-  margin-bottom: 30rpx;
-}
-
-.info-header {
+/* 宠物卡片样式 */
+.dog-card {
   display: flex;
-  align-items: center;
-  padding-bottom: 30rpx;
-  border-bottom: 2rpx solid #f0f0f0;
+  background: #ffffff;
+  border-radius: 16rpx;
+  overflow: hidden;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.08);
   margin-bottom: 30rpx;
 }
 
-.avatar {
-  width: 140rpx;
-  height: 140rpx;
+.card-image {
+  width: 240rpx;
+  min-height: 320rpx;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dog-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dog-photo-placeholder {
+  width: 100%;
+  height: 100%;
   background: linear-gradient(135deg, #fef3c7, #fbbf24);
-  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-right: 30rpx;
+  font-size: 80rpx;
 }
 
-.avatar-emoji {
-  font-size: 70rpx;
-}
-
-.basic-info {
+.card-content {
   flex: 1;
+  padding: 20rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
-.dog-name {
-  font-size: 40rpx;
-  font-weight: bold;
+.info-section {
+  /* 单个信息区块 */
+}
+
+.section-title {
+  font-size: 26rpx;
+  font-weight: 600;
   color: #333333;
-  display: block;
-  margin-bottom: 12rpx;
+  margin-bottom: 16rpx;
+  padding-left: 12rpx;
+  border-left: 6rpx solid #3b82f6;
 }
 
-.dog-status {
-  display: inline-block;
+.info-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx 0;
+}
+
+.info-item {
+  width: 50%;
+  display: flex;
+  align-items: baseline;
+  padding: 4rpx 0;
+}
+
+.info-item.full-width {
+  width: 100%;
+}
+
+.info-label {
+  font-size: 22rpx;
+  color: #999999;
+  min-width: 90rpx;
+  flex-shrink: 0;
+}
+
+.info-value {
   font-size: 24rpx;
-  padding: 8rpx 20rpx;
-  border-radius: 20rpx;
+  color: #333333;
+  word-break: break-all;
 }
 
-.status-active {
+.info-value.primary {
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+.info-value.status {
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+}
+
+.info-value.status-ACTIVE {
   background: #d1fae5;
   color: #059669;
 }
 
-.status-lost {
+.info-value.status-LOST {
   background: #fee2e2;
   color: #dc2626;
 }
 
-.status-found {
+.info-value.status-FOUND {
   background: #dbeafe;
   color: #2563eb;
 }
 
-.info-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24rpx;
-}
-
-.info-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.info-label {
-  font-size: 24rpx;
-  color: #999999;
-  margin-bottom: 8rpx;
-}
-
-.info-value {
-  font-size: 30rpx;
-  color: #333333;
-}
-
-.description {
-  margin-top: 30rpx;
-  padding-top: 30rpx;
-  border-top: 2rpx solid #f0f0f0;
-}
-
-.desc-label {
-  font-size: 24rpx;
-  color: #999999;
-  display: block;
-  margin-bottom: 12rpx;
+/* 描述卡片 */
+.desc-card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 30rpx;
 }
 
 .desc-content {
@@ -327,7 +459,13 @@ onMounted(() => {
   margin-bottom: 24rpx;
 }
 
-.contact-info {
+.contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.contact-item {
   display: flex;
   align-items: center;
 }

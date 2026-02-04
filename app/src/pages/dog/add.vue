@@ -84,17 +84,14 @@
       </view>
     </view>
 
-    <button class="btn-primary submit-btn" @click="handleSubmit" :loading="loading">
-      {{ loading ? '提交中...' : '添加宠物' }}
+    <button class="btn-primary submit-btn" @click="handleSubmit">
+      下一步：上传照片
     </button>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-import { createDog } from '../../api/dog'
-
-const loading = ref(false)
+import { reactive } from 'vue'
 
 const form = reactive({
   name: '',
@@ -110,37 +107,26 @@ const onDateChange = (e: any) => {
   form.birthDate = e.detail.value
 }
 
-// 提交表单
-const handleSubmit = async () => {
+// 下一步：跳转到注册页面，携带表单数据
+const handleSubmit = () => {
   if (!form.name.trim()) {
     uni.showToast({ title: '请输入宠物名称', icon: 'none' })
     return
   }
 
-  loading.value = true
-  try {
-    const res = await createDog({
-      name: form.name.trim(),
-      breed: form.breed || undefined,
-      color: form.color || undefined,
-      gender: form.gender,
-      birthDate: form.birthDate || undefined,
-      description: form.description || undefined
-    })
+  // 将表单数据编码后传递到注册页面
+  const formData = encodeURIComponent(JSON.stringify({
+    name: form.name.trim(),
+    breed: form.breed || '',
+    color: form.color || '',
+    gender: form.gender,
+    birthDate: form.birthDate || '',
+    description: form.description || ''
+  }))
 
-    uni.showToast({ title: '添加成功', icon: 'success' })
-    
-    // 跳转到注册识别页面
-    setTimeout(() => {
-      uni.redirectTo({ 
-        url: `/pages/dog/register?id=${res.data.id}&name=${encodeURIComponent(form.name)}` 
-      })
-    }, 1500)
-  } catch (error) {
-    console.error('添加失败', error)
-  } finally {
-    loading.value = false
-  }
+  uni.navigateTo({ 
+    url: `/pages/dog/register?formData=${formData}` 
+  })
 }
 </script>
 

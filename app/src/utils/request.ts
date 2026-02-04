@@ -3,7 +3,35 @@
  */
 
 // API基础地址（根据环境配置）
-const BASE_URL = 'http://localhost:8080/api/v1'
+export const BASE_URL = 'http://localhost:8080/api/v1'
+
+// 静态资源基础地址（包含 context-path）
+export const STATIC_URL = 'http://localhost:8080/api/v1'
+
+/**
+ * 获取完整的图片URL
+ * @param path 图片路径（相对路径，如：userId/yyyy/MM/dd/filename.jpg）
+ * @returns 完整URL
+ */
+export function getImageUrl(path?: string): string {
+  if (!path) {
+    console.warn('getImageUrl: 图片路径为空')
+    return ''
+  }
+  
+  // 如果已经是完整URL则直接返回
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return path
+  }
+  
+  // 后端静态资源映射：/api/v1/uploads/**
+  // 后端返回的路径格式：userId/yyyy/MM/dd/filename.jpg
+  // 需要拼接成：http://localhost:8080/api/v1/uploads/userId/yyyy/MM/dd/filename.jpg
+  const normalizedPath = path.startsWith('/') ? path.substring(1) : path
+  const fullUrl = `${STATIC_URL}/uploads/${normalizedPath}`
+  
+  return fullUrl
+}
 
 interface RequestOptions {
   url: string

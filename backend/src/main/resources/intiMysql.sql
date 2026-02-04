@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS dogs (
                                     gender ENUM('MALE', 'FEMALE', 'UNKNOWN') DEFAULT 'UNKNOWN' COMMENT '性别',
                                     birth_date DATE COMMENT '出生日期',
                                     description TEXT COMMENT '描述',
+                                    image_path VARCHAR(500) COMMENT '主照片路径',
                                     status ENUM('ACTIVE', 'LOST', 'FOUND') DEFAULT 'ACTIVE' COMMENT '状态',
                                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
                                     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -61,17 +62,21 @@ CREATE TABLE IF NOT EXISTS dogs (
                                     INDEX idx_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='犬只档案表';
 
+-- 如果表已存在，添加 image_path 字段（可选执行）
+-- ALTER TABLE dogs ADD COLUMN image_path VARCHAR(500) COMMENT '主照片路径' AFTER description;
+
 -- 注册记录表
 CREATE TABLE IF NOT EXISTS registrations (
                                              id BIGINT PRIMARY KEY AUTO_INCREMENT,
                                              dog_id BIGINT NOT NULL COMMENT '犬只ID',
                                              registration_type ENUM('IMAGE', 'VIDEO', 'MULTI_IMAGE') NOT NULL COMMENT '注册类型',
+                                             vector_type ENUM('NOSE', 'BODY') DEFAULT 'BODY' COMMENT '向量类型: NOSE-鼻纹/正面照, BODY-全身照',
                                              file_path VARCHAR(500) COMMENT '文件路径',
                                              file_type VARCHAR(20) COMMENT '文件类型',
                                              file_size BIGINT COMMENT '文件大小(字节)',
                                              frame_count INT DEFAULT 1 COMMENT '帧数/图片数',
-                                             vector_id VARCHAR(100) NOT NULL COMMENT 'Milvus向量ID',
-                                             feature_dim INT NOT NULL COMMENT '特征维度',
+                                             vector_id VARCHAR(100) COMMENT 'Milvus向量ID',
+                                             feature_dim INT COMMENT '特征维度',
                                              status ENUM('PENDING', 'PROCESSING', 'SUCCESS', 'FAILED') DEFAULT 'PENDING' COMMENT '处理状态',
                                              processing_time INT COMMENT '处理耗时(毫秒)',
                                              error_message TEXT COMMENT '错误信息',
@@ -79,6 +84,7 @@ CREATE TABLE IF NOT EXISTS registrations (
                                              updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
                                              INDEX idx_dog_id (dog_id),
                                              INDEX idx_vector_id (vector_id),
+                                             INDEX idx_vector_type (vector_type),
                                              INDEX idx_status (status),
                                              INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='注册记录表';

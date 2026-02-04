@@ -15,6 +15,7 @@ public class Registration {
     
     private Long dogId;
     private String registrationType;  // IMAGE, VIDEO, MULTI_IMAGE
+    private String vectorType;  // NOSE(鼻纹/正面照), BODY(全身照)
     private String filePath;
     private String fileType;
     private Long fileSize;

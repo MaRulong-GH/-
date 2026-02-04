@@ -11,6 +11,14 @@ onLaunch(() => {
 
 onShow(() => {
   console.log('App Show')
+  // 每次应用显示时，检查登录状态
+  // 如果token已过期或被清除，确保状态同步
+  const userStore = useUserStore()
+  const token = uni.getStorageSync('token')
+  if (!token && userStore.isLoggedIn) {
+    // 如果存储中没有token但store中还有，说明可能被清除了，同步状态
+    userStore.logout()
+  }
 })
 
 onHide(() => {

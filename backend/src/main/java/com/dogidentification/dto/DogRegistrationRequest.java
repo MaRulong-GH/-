@@ -15,6 +15,7 @@ public class DogRegistrationRequest {
     
     // 注册信息
     private String registrationType;  // IMAGE, VIDEO, MULTI_IMAGE
+    private String vectorType;  // NOSE(鼻纹/正面照), BODY(全身照)
     private MultipartFile file;  // 图片或视频文件
 }
 

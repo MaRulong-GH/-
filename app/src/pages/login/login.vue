@@ -33,6 +33,16 @@
         登 录
       </button>
 
+      <view class="divider">
+        <view class="divider-line"></view>
+        <text class="divider-text">或</text>
+        <view class="divider-line"></view>
+      </view>
+
+      <button class="btn-register" @click="goToRegister">
+        注册新账号
+      </button>
+
       <view class="register-link" @click="goToRegister">
         还没有账号？<text class="link-text">立即注册</text>
       </view>
@@ -160,6 +170,36 @@ const goToRegister = () => {
   margin-top: 20rpx;
   font-size: 34rpx;
   font-weight: 600;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  margin: 40rpx 0;
+}
+
+.divider-line {
+  flex: 1;
+  height: 2rpx;
+  background: #e5e5e5;
+}
+
+.divider-text {
+  padding: 0 24rpx;
+  font-size: 26rpx;
+  color: #999999;
+}
+
+.btn-register {
+  width: 100%;
+  height: 96rpx;
+  line-height: 96rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+  background: #ffffff;
+  color: #3b82f6;
+  border: 2rpx solid #3b82f6;
+  border-radius: 16rpx;
 }
 
 .register-link {

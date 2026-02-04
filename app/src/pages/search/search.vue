@@ -31,19 +31,76 @@
       <view class="result-title">识别结果</view>
       <view class="result-list">
         <view 
-          class="result-item" 
+          class="dog-card" 
           v-for="item in searchResults" 
           :key="item.dogId"
           @click="viewDetail(item)"
         >
-          <view class="result-avatar">🐕</view>
-          <view class="result-info">
-            <text class="result-name">{{ item.dogName || '未命名' }}</text>
-            <text class="result-breed">{{ item.breed || '未知品种' }}</text>
+          <!-- 左侧图片 -->
+          <view class="card-image">
+            <image 
+              v-if="item.dogImagePath" 
+              :src="getImageUrl(item.dogImagePath)" 
+              mode="aspectFill" 
+              class="dog-photo"
+              @error="handleImageError"
+            />
+            <view v-else class="dog-photo-placeholder">🐕</view>
+            <!-- 匹配度标签 -->
+            <view class="similarity-tag">
+              {{ (item.similarity * 100).toFixed(0) }}%
+            </view>
           </view>
-          <view class="result-similarity">
-            <text class="similarity-value">{{ (item.similarity * 100).toFixed(1) }}%</text>
-            <text class="similarity-label">匹配度</text>
+          
+          <!-- 右侧信息 -->
+          <view class="card-content">
+            <!-- 犬只信息 -->
+            <view class="info-section">
+              <view class="section-title">犬只信息</view>
+              <view class="info-grid">
+                <view class="info-item">
+                  <text class="info-label">犬只ID</text>
+                  <text class="info-value">{{ item.dogId }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">犬只名称</text>
+                  <text class="info-value primary">{{ item.dogName || '未命名' }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">品种</text>
+                  <text class="info-value">{{ item.breed || '未知' }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">毛色</text>
+                  <text class="info-value">{{ item.color || '未知' }}</text>
+                </view>
+                <view class="info-item full-width">
+                  <text class="info-label">状态</text>
+                  <text class="info-value status" :class="'status-' + (item.status || 'ACTIVE')">
+                    {{ statusText(item.status) }}
+                  </text>
+                </view>
+              </view>
+            </view>
+            
+            <!-- 主人信息 -->
+            <view class="info-section" v-if="item.ownerName || item.ownerPhone || item.ownerEmail">
+              <view class="section-title">主人信息</view>
+              <view class="info-grid">
+                <view class="info-item" v-if="item.ownerName">
+                  <text class="info-label">主人昵称</text>
+                  <text class="info-value">{{ item.ownerName }}</text>
+                </view>
+                <view class="info-item" v-if="item.ownerPhone">
+                  <text class="info-label">联系电话</text>
+                  <text class="info-value primary">{{ item.ownerPhone }}</text>
+                </view>
+                <view class="info-item full-width" v-if="item.ownerEmail">
+                  <text class="info-label">邮箱</text>
+                  <text class="info-value">{{ item.ownerEmail }}</text>
+                </view>
+              </view>
+            </view>
           </view>
         </view>
       </view>
@@ -61,21 +118,37 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { searchByImage } from '../../api/search'
+import { getImageUrl } from '../../utils/request'
 
+// 后端 FindOwnerResult 返回的数据结构
 interface SearchResult {
   dogId: number
   dogName: string
   breed?: string
+  color?: string
+  status?: string
+  dogImagePath?: string
   similarity: number
-  registrationId: number
+  ownerId?: number
   ownerName?: string
   ownerPhone?: string
+  ownerEmail?: string
 }
 
 const selectedImage = ref('')
 const searching = ref(false)
 const searched = ref(false)
 const searchResults = ref<SearchResult[]>([])
+
+// 状态文本
+const statusText = (status?: string) => {
+  const map: Record<string, string> = {
+    'ACTIVE': '正常',
+    'LOST': '走失',
+    'FOUND': '已找回'
+  }
+  return map[status || 'ACTIVE'] || '正常'
+}
 
 // 选择图片
 const chooseImage = () => {
@@ -103,7 +176,9 @@ const startSearch = async () => {
 
   try {
     const res = await searchByImage(selectedImage.value, 10)
-    searchResults.value = res.data.results || []
+    // 后端返回 { results: [...], count: number }
+    const results = res.data?.results || []
+    searchResults.value = results
     searched.value = true
     
     if (searchResults.value.length > 0) {
@@ -117,10 +192,17 @@ const startSearch = async () => {
   }
 }
 
-// 查看详情
+// 图片加载错误处理
+const handleImageError = (e: any) => {
+  console.error('图片加载失败:', e)
+}
+
+// 查看详情 - 传递搜索结果数据
 const viewDetail = (item: SearchResult) => {
+  // 将搜索结果数据编码传递，因为搜索结果包含主人信息
+  const searchData = encodeURIComponent(JSON.stringify(item))
   uni.navigateTo({
-    url: `/pages/dog/detail?id=${item.dogId}&from=search`
+    url: `/pages/dog/detail?id=${item.dogId}&from=search&searchData=${searchData}`
   })
 }
 </script>
@@ -231,9 +313,7 @@ const viewDetail = (item: SearchResult) => {
 
 /* 搜索结果 */
 .result-section {
-  background: #ffffff;
-  border-radius: 20rpx;
-  padding: 30rpx;
+  margin-bottom: 30rpx;
 }
 
 .result-title {
@@ -246,60 +326,134 @@ const viewDetail = (item: SearchResult) => {
 .result-list {
   display: flex;
   flex-direction: column;
-  gap: 20rpx;
+  gap: 24rpx;
 }
 
-.result-item {
+/* 宠物卡片样式 */
+.dog-card {
   display: flex;
-  align-items: center;
-  padding: 24rpx;
-  background: #f8fafc;
+  background: #ffffff;
   border-radius: 16rpx;
+  overflow: hidden;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.08);
 }
 
-.result-avatar {
-  width: 100rpx;
-  height: 100rpx;
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  border-radius: 50%;
+.card-image {
+  width: 240rpx;
+  min-height: 320rpx;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dog-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dog-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #e0f2fe, #bae6fd);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 50rpx;
-  margin-right: 24rpx;
+  font-size: 80rpx;
 }
 
-.result-info {
+.similarity-tag {
+  position: absolute;
+  top: 16rpx;
+  left: 16rpx;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: bold;
+  padding: 8rpx 16rpx;
+  border-radius: 20rpx;
+}
+
+.card-content {
   flex: 1;
+  padding: 20rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
-.result-name {
-  font-size: 32rpx;
+.info-section {
+  border-bottom: 1rpx solid #f0f0f0;
+  padding-bottom: 16rpx;
+}
+
+.info-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.section-title {
+  font-size: 26rpx;
   font-weight: 600;
   color: #333333;
-  display: block;
-  margin-bottom: 8rpx;
+  margin-bottom: 12rpx;
+  padding-left: 12rpx;
+  border-left: 6rpx solid #3b82f6;
 }
 
-.result-breed {
-  font-size: 26rpx;
-  color: #666666;
+.info-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx 0;
 }
 
-.result-similarity {
-  text-align: center;
+.info-item {
+  width: 50%;
+  display: flex;
+  align-items: baseline;
+  padding: 4rpx 0;
 }
 
-.similarity-value {
-  font-size: 36rpx;
-  font-weight: bold;
-  color: #10b981;
-  display: block;
+.info-item.full-width {
+  width: 100%;
 }
 
-.similarity-label {
+.info-label {
   font-size: 22rpx;
   color: #999999;
+  min-width: 90rpx;
+  flex-shrink: 0;
+}
+
+.info-value {
+  font-size: 24rpx;
+  color: #333333;
+  word-break: break-all;
+}
+
+.info-value.primary {
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+.info-value.status {
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+}
+
+.info-value.status-ACTIVE {
+  background: #d1fae5;
+  color: #059669;
+}
+
+.info-value.status-LOST {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.info-value.status-FOUND {
+  background: #dbeafe;
+  color: #2563eb;
 }
 
 /* 无结果 */

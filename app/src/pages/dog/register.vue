@@ -1,85 +1,58 @@
 <template>
   <view class="page">
     <view class="header-card">
-      <text class="header-title">为 {{ dogName }} 注册识别特征</text>
-      <text class="header-desc">上传清晰的照片或视频，AI将提取特征用于后续识别</text>
+      <text class="header-title">为 {{ dogForm.name }} 注册识别特征</text>
+      <text class="header-desc">请拍摄两张照片：正面照（用于鼻纹识别）和全身照</text>
     </view>
 
-    <!-- 注册方式选择 -->
-    <view class="mode-section">
-      <view class="mode-title">选择注册方式</view>
-      <view class="mode-options">
-        <view 
-          class="mode-option" 
-          :class="{ active: mode === 'image' }"
-          @click="mode = 'image'"
-        >
-          <view class="mode-icon">📷</view>
-          <text class="mode-name">单张照片</text>
-          <text class="mode-desc">上传一张清晰照片</text>
-        </view>
-        <view 
-          class="mode-option" 
-          :class="{ active: mode === 'multi' }"
-          @click="mode = 'multi'"
-        >
-          <view class="mode-icon">🖼️</view>
-          <text class="mode-name">多张照片</text>
-          <text class="mode-desc">上传多角度照片</text>
-        </view>
-        <view 
-          class="mode-option" 
-          :class="{ active: mode === 'video' }"
-          @click="mode = 'video'"
-        >
-          <view class="mode-icon">🎬</view>
-          <text class="mode-name">视频</text>
-          <text class="mode-desc">上传短视频自动提取</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 上传区域 -->
+    <!-- 照片上传区域 -->
     <view class="upload-section">
-      <!-- 单图上传 -->
-      <view class="upload-area" v-if="mode === 'image'" @click="chooseImage">
-        <view v-if="!imageFile">
-          <view class="upload-icon">+</view>
-          <text class="upload-text">点击上传照片</text>
+      <!-- 正面照 -->
+      <view class="photo-item">
+        <view class="photo-header">
+          <text class="photo-title">正面照 <text class="required">*</text></text>
+          <text class="photo-desc">用于鼻纹识别，请确保面部清晰</text>
         </view>
-        <image v-else :src="imageFile" mode="aspectFill" class="preview-image" />
+        <view class="photo-upload-area" @click="openCamera('face')">
+          <view v-if="!faceImage" class="upload-placeholder">
+            <view class="upload-icon">📷</view>
+            <text class="upload-text">点击拍摄正面照</text>
+            <text class="upload-hint">支持相机拍摄或相册选择</text>
+          </view>
+          <view v-else class="photo-preview">
+            <image :src="faceImage" mode="aspectFill" class="preview-image" />
+            <view class="preview-overlay">
+              <view class="preview-action" @click.stop="openCamera('face')">
+                <text class="action-icon">🔄</text>
+                <text class="action-text">重新拍摄</text>
+              </view>
+            </view>
+          </view>
+        </view>
       </view>
 
-      <!-- 多图上传 -->
-      <view class="multi-upload" v-if="mode === 'multi'">
-        <view 
-          class="upload-item" 
-          v-for="(img, index) in multiImages" 
-          :key="index"
-          @click="removeImage(index)"
-        >
-          <image :src="img" mode="aspectFill" class="upload-thumb" />
-          <view class="remove-icon">×</view>
+      <!-- 全身照 -->
+      <view class="photo-item">
+        <view class="photo-header">
+          <text class="photo-title">全身照 <text class="required">*</text></text>
+          <text class="photo-desc">用于特征识别，请确保狗狗完整入镜</text>
         </view>
-        <view class="upload-item add-item" @click="chooseMultiImages" v-if="multiImages.length < 10">
-          <view class="upload-icon">+</view>
+        <view class="photo-upload-area" @click="openCamera('body')">
+          <view v-if="!bodyImage" class="upload-placeholder">
+            <view class="upload-icon">📸</view>
+            <text class="upload-text">点击拍摄全身照</text>
+            <text class="upload-hint">支持相机拍摄或相册选择</text>
+          </view>
+          <view v-else class="photo-preview">
+            <image :src="bodyImage" mode="aspectFill" class="preview-image" />
+            <view class="preview-overlay">
+              <view class="preview-action" @click.stop="openCamera('body')">
+                <text class="action-icon">🔄</text>
+                <text class="action-text">重新拍摄</text>
+              </view>
+            </view>
+          </view>
         </view>
-      </view>
-
-      <!-- 视频上传 -->
-      <view class="upload-area" v-if="mode === 'video'" @click="chooseVideo">
-        <view v-if="!videoFile">
-          <view class="upload-icon">+</view>
-          <text class="upload-text">点击上传视频</text>
-          <text class="upload-hint">建议30秒以内</text>
-        </view>
-        <video 
-          v-else 
-          :src="videoFile" 
-          class="preview-video"
-          controls
-          object-fit="contain"
-        />
       </view>
     </view>
 
@@ -104,111 +77,148 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import { registerWithImage, registerWithVideo } from '../../api/dog'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { registerWithMultiImage } from '../../api/dog'
 
-const dogId = ref(0)
-const dogName = ref('')
-const mode = ref<'image' | 'multi' | 'video'>('image')
-const submitting = ref(false)
+interface DogForm {
+  name: string
+  breed: string
+  color: string
+  gender: string
+  birthDate: string
+  description: string
+}
 
-const imageFile = ref('')
-const multiImages = ref<string[]>([])
-const videoFile = ref('')
-
-const canSubmit = computed(() => {
-  if (mode.value === 'image') return !!imageFile.value
-  if (mode.value === 'multi') return multiImages.value.length > 0
-  if (mode.value === 'video') return !!videoFile.value
-  return false
+const dogForm = reactive<DogForm>({
+  name: '',
+  breed: '',
+  color: '',
+  gender: '',
+  birthDate: '',
+  description: ''
 })
 
-// 选择单张图片
-const chooseImage = () => {
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['album', 'camera'],
-    success: (res) => {
-      imageFile.value = res.tempFilePaths[0]
-    }
-  })
-}
+const submitting = ref(false)
+const faceImage = ref('') // 正面照
+const bodyImage = ref('') // 全身照
 
-// 选择多张图片
-const chooseMultiImages = () => {
-  const remaining = 10 - multiImages.value.length
-  uni.chooseImage({
-    count: remaining,
-    sizeType: ['compressed'],
-    sourceType: ['album', 'camera'],
-    success: (res) => {
-      multiImages.value = [...multiImages.value, ...res.tempFilePaths]
-    }
-  })
-}
+const canSubmit = computed(() => {
+  return !!faceImage.value && !!bodyImage.value
+})
 
-// 移除图片
-const removeImage = (index: number) => {
-  uni.showModal({
-    title: '确认删除',
-    content: '确定要删除这张图片吗？',
+// 打开相机或选择图片
+const openCamera = (mode: 'face' | 'body') => {
+  uni.showActionSheet({
+    itemList: ['拍摄照片', '从相册选择'],
     success: (res) => {
-      if (res.confirm) {
-        multiImages.value.splice(index, 1)
+      if (res.tapIndex === 0) {
+        // 拍摄照片 - 跳转到相机页面
+        uni.navigateTo({
+          url: `/pages/dog/camera?mode=${mode}`
+        })
+      } else if (res.tapIndex === 1) {
+        // 从相册选择
+        chooseFromAlbum(mode)
       }
     }
   })
 }
 
-// 选择视频
-const chooseVideo = () => {
-  uni.chooseVideo({
-    sourceType: ['album', 'camera'],
-    maxDuration: 30,
-    compressed: true,
+// 从相册选择
+const chooseFromAlbum = (mode: 'face' | 'body') => {
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['album'],
     success: (res) => {
-      videoFile.value = res.tempFilePath
+      if (mode === 'face') {
+        faceImage.value = res.tempFilePaths[0]
+      } else {
+        bodyImage.value = res.tempFilePaths[0]
+      }
     }
   })
+}
+
+// 监听相机拍照结果
+const handleCameraResult = (data: { mode: string; imagePath: string }) => {
+  if (data.mode === 'face') {
+    faceImage.value = data.imagePath
+  } else if (data.mode === 'body') {
+    bodyImage.value = data.imagePath
+  }
 }
 
 // 提交注册
 const handleSubmit = async () => {
-  if (!canSubmit.value) return
+  if (!canSubmit.value) {
+    uni.showToast({ 
+      title: '请完成两张照片的拍摄', 
+      icon: 'none' 
+    })
+    return
+  }
 
   submitting.value = true
   try {
-    if (mode.value === 'image') {
-      await registerWithImage(dogId.value, imageFile.value)
-    } else if (mode.value === 'multi') {
-      // 逐个上传多张图片
-      for (const img of multiImages.value) {
-        await registerWithImage(dogId.value, img)
-      }
-    } else if (mode.value === 'video') {
-      await registerWithVideo(dogId.value, videoFile.value, 10)
-    }
+    // 构建图片数组，包含 vectorType
+    const images: Array<{ filePath: string; vectorType: 'NOSE' | 'BODY' }> = [
+      { filePath: faceImage.value, vectorType: 'NOSE' },   // 正面照 -> 鼻纹
+      { filePath: bodyImage.value, vectorType: 'BODY' }    // 全身照 -> 全身
+    ]
+    
+    // 循环调用单图注册接口
+    await registerWithMultiImage(dogForm, images)
 
-    uni.showToast({ title: '注册成功', icon: 'success' })
+    // 显示成功提示
+    uni.showToast({ 
+      title: '注册成功！', 
+      icon: 'success',
+      duration: 2000
+    })
     
     setTimeout(() => {
-      uni.navigateBack()
-    }, 1500)
-  } catch (error) {
+      // 跳转到宠物列表
+      uni.switchTab({ url: '/pages/dog/list' })
+    }, 2000)
+  } catch (error: any) {
     console.error('注册失败', error)
+    // 显示错误提示
+    uni.showToast({ 
+      title: error?.message || '注册失败，请重试', 
+      icon: 'none',
+      duration: 2000
+    })
   } finally {
     submitting.value = false
   }
 }
 
+onMounted(() => {
+  // 监听相机拍照事件（使用全局事件总线）
+  uni.$on('cameraCapture', handleCameraResult)
+})
+
+onUnmounted(() => {
+  // 移除事件监听
+  uni.$off('cameraCapture', handleCameraResult)
+})
+
+// 页面显示时也监听（处理从相机页面返回的情况）
+onShow(() => {
+  // 检查是否有待处理的相机结果（通过全局事件）
+  // 这个会在相机页面返回时触发
+})
+
 onLoad((options) => {
-  if (options?.id) {
-    dogId.value = parseInt(options.id)
-  }
-  if (options?.name) {
-    dogName.value = decodeURIComponent(options.name)
+  if (options?.formData) {
+    try {
+      const data = JSON.parse(decodeURIComponent(options.formData))
+      Object.assign(dogForm, data)
+    } catch (e) {
+      console.error('解析表单数据失败', e)
+    }
   }
 })
 </script>
@@ -240,65 +250,6 @@ onLoad((options) => {
   color: rgba(255, 255, 255, 0.8);
 }
 
-/* 模式选择 */
-.mode-section {
-  background: #ffffff;
-  border-radius: 20rpx;
-  padding: 30rpx;
-  margin-bottom: 30rpx;
-}
-
-.mode-title {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #333333;
-  margin-bottom: 24rpx;
-}
-
-.mode-options {
-  display: flex;
-  gap: 16rpx;
-}
-
-.mode-option {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 24rpx 16rpx;
-  background: #f5f7fa;
-  border-radius: 16rpx;
-  border: 4rpx solid transparent;
-  transition: all 0.3s;
-}
-
-.mode-option.active {
-  background: #eff6ff;
-  border-color: #3b82f6;
-}
-
-.mode-icon {
-  font-size: 40rpx;
-  margin-bottom: 12rpx;
-}
-
-.mode-name {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #333333;
-  margin-bottom: 6rpx;
-}
-
-.mode-option.active .mode-name {
-  color: #3b82f6;
-}
-
-.mode-desc {
-  font-size: 20rpx;
-  color: #999999;
-  text-align: center;
-}
-
 /* 上传区域 */
 .upload-section {
   background: #ffffff;
@@ -307,94 +258,117 @@ onLoad((options) => {
   margin-bottom: 30rpx;
 }
 
-.upload-area {
+.photo-item {
+  margin-bottom: 40rpx;
+}
+
+.photo-item:last-child {
+  margin-bottom: 0;
+}
+
+.photo-header {
+  margin-bottom: 20rpx;
+}
+
+.photo-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333333;
+  display: block;
+  margin-bottom: 8rpx;
+}
+
+.required {
+  color: #ef4444;
+  font-size: 24rpx;
+}
+
+.photo-desc {
+  font-size: 24rpx;
+  color: #666666;
+}
+
+.photo-upload-area {
+  position: relative;
+  min-height: 400rpx;
+  border: 4rpx dashed #d1d5db;
+  border-radius: 16rpx;
+  background: #f9fafb;
+  overflow: hidden;
+}
+
+.upload-placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: 400rpx;
-  border: 4rpx dashed #d1d5db;
-  border-radius: 16rpx;
-  background: #f9fafb;
+  padding: 40rpx;
 }
 
 .upload-icon {
   font-size: 80rpx;
-  color: #9ca3af;
   margin-bottom: 16rpx;
 }
 
 .upload-text {
   font-size: 30rpx;
   color: #666666;
+  margin-bottom: 8rpx;
 }
 
 .upload-hint {
   font-size: 24rpx;
   color: #999999;
-  margin-top: 8rpx;
+}
+
+.photo-preview {
+  position: relative;
+  width: 100%;
+  height: 400rpx;
 }
 
 .preview-image {
-  width: 100%;
-  height: 400rpx;
-  border-radius: 12rpx;
-}
-
-.preview-video {
-  width: 100%;
-  height: 400rpx;
-  border-radius: 12rpx;
-}
-
-/* 多图上传 */
-.multi-upload {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16rpx;
-}
-
-.upload-item {
-  width: calc((100% - 32rpx) / 3);
-  aspect-ratio: 1;
-  position: relative;
-  border-radius: 12rpx;
-  overflow: hidden;
-}
-
-.upload-thumb {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.remove-icon {
+.preview-overlay {
   position: absolute;
-  top: 8rpx;
-  right: 8rpx;
-  width: 40rpx;
-  height: 40rpx;
-  background: rgba(0, 0, 0, 0.6);
-  color: #ffffff;
-  border-radius: 50%;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28rpx;
+  opacity: 0;
+  transition: opacity 0.3s;
 }
 
-.add-item {
+.photo-preview:active .preview-overlay {
+  opacity: 1;
+}
+
+.preview-action {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  background: #f5f7fa;
-  border: 4rpx dashed #d1d5db;
+  padding: 20rpx 40rpx;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 16rpx;
 }
 
-.add-item .upload-icon {
-  font-size: 60rpx;
-  margin-bottom: 0;
+.action-icon {
+  font-size: 40rpx;
+  margin-bottom: 8rpx;
+}
+
+.action-text {
+  font-size: 26rpx;
+  color: #333333;
 }
 
 /* 提交按钮 */
