@@ -1,0 +1,117 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "宠物犬识别",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/register/register",
+      "style": {
+        "navigationBarTitleText": "注册",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/search/search",
+      "style": {
+        "navigationBarTitleText": "寻找主人",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/dog/list",
+      "style": {
+        "navigationBarTitleText": "我的宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/dog/add",
+      "style": {
+        "navigationBarTitleText": "添加宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/dog/detail",
+      "style": {
+        "navigationBarTitleText": "宠物详情",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/dog/register",
+      "style": {
+        "navigationBarTitleText": "注册识别",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/user/profile",
+      "style": {
+        "navigationBarTitleText": "个人中心",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "宠物犬识别",
+    "navigationBarBackgroundColor": "#3B82F6",
+    "backgroundColor": "#F5F5F5",
+    "app-plus": {
+      "background": "#efeff4"
+    }
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#3B82F6",
+    "borderStyle": "black",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/search/search",
+        "iconPath": "static/tabbar/search.png",
+        "selectedIconPath": "static/tabbar/search-active.png",
+        "text": "寻主"
+      },
+      {
+        "pagePath": "pages/dog/list",
+        "iconPath": "static/tabbar/pet.png",
+        "selectedIconPath": "static/tabbar/pet-active.png",
+        "text": "宠物"
+      },
+      {
+        "pagePath": "pages/user/profile",
+        "iconPath": "static/tabbar/user.png",
+        "selectedIconPath": "static/tabbar/user-active.png",
+        "text": "我的"
+      }
+    ]
+  }
+}

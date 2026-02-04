@@ -1,0 +1,265 @@
+<template>
+  <view class="page">
+    <!-- 用户信息 -->
+    <view class="user-card" v-if="userStore.isLoggedIn">
+      <view class="user-avatar">
+        <text class="avatar-text">{{ avatarText }}</text>
+      </view>
+      <view class="user-info">
+        <text class="user-name">{{ userStore.userInfo?.username }}</text>
+        <text class="user-role">{{ roleText }}</text>
+      </view>
+    </view>
+
+    <!-- 未登录状态 -->
+    <view class="login-card" v-else>
+      <view class="login-icon">👤</view>
+      <text class="login-text">登录后查看个人信息</text>
+      <button class="btn-primary login-btn" @click="goToLogin">立即登录</button>
+    </view>
+
+    <!-- 功能菜单 -->
+    <view class="menu-section" v-if="userStore.isLoggedIn">
+      <view class="menu-item" @click="goToMyDogs">
+        <text class="menu-icon">🐕</text>
+        <text class="menu-text">我的宠物</text>
+        <text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" @click="goToAddDog">
+        <text class="menu-icon">➕</text>
+        <text class="menu-text">添加宠物</text>
+        <text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" @click="goToSearch">
+        <text class="menu-icon">🔍</text>
+        <text class="menu-text">寻找主人</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
+
+    <!-- 设置菜单 -->
+    <view class="menu-section">
+      <view class="menu-item" @click="showAbout">
+        <text class="menu-icon">ℹ️</text>
+        <text class="menu-text">关于我们</text>
+        <text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" @click="checkUpdate">
+        <text class="menu-icon">🔄</text>
+        <text class="menu-text">检查更新</text>
+        <text class="menu-value">v1.0.0</text>
+      </view>
+    </view>
+
+    <!-- 退出登录 -->
+    <view class="logout-section" v-if="userStore.isLoggedIn">
+      <button class="logout-btn" @click="handleLogout">退出登录</button>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useUserStore } from '../../stores/user'
+
+const userStore = useUserStore()
+
+const avatarText = computed(() => {
+  const name = userStore.userInfo?.username || ''
+  return name.charAt(0).toUpperCase()
+})
+
+const roleText = computed(() => {
+  if (userStore.isAdmin) return '管理员'
+  return '普通用户'
+})
+
+// 跳转登录
+const goToLogin = () => {
+  uni.navigateTo({ url: '/pages/login/login' })
+}
+
+// 跳转我的宠物
+const goToMyDogs = () => {
+  uni.switchTab({ url: '/pages/dog/list' })
+}
+
+// 跳转添加宠物
+const goToAddDog = () => {
+  uni.navigateTo({ url: '/pages/dog/add' })
+}
+
+// 跳转搜索
+const goToSearch = () => {
+  uni.switchTab({ url: '/pages/search/search' })
+}
+
+// 关于我们
+const showAbout = () => {
+  uni.showModal({
+    title: '宠物犬识别',
+    content: '基于AI的宠物犬识别系统，帮助走失宠物找到回家的路。\n\n版本：v1.0.0',
+    showCancel: false
+  })
+}
+
+// 检查更新
+const checkUpdate = () => {
+  uni.showToast({
+    title: '已是最新版本',
+    icon: 'success'
+  })
+}
+
+// 退出登录
+const handleLogout = () => {
+  uni.showModal({
+    title: '确认退出',
+    content: '确定要退出登录吗？',
+    success: (res) => {
+      if (res.confirm) {
+        userStore.logout()
+        uni.showToast({ title: '已退出登录', icon: 'success' })
+      }
+    }
+  })
+}
+</script>
+
+<style scoped>
+.page {
+  min-height: 100vh;
+  background: #f5f5f5;
+  padding: 30rpx;
+}
+
+/* 用户卡片 */
+.user-card {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  border-radius: 20rpx;
+  padding: 40rpx;
+  margin-bottom: 30rpx;
+}
+
+.user-avatar {
+  width: 120rpx;
+  height: 120rpx;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 30rpx;
+}
+
+.avatar-text {
+  font-size: 48rpx;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.user-info {
+  flex: 1;
+}
+
+.user-name {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #ffffff;
+  display: block;
+  margin-bottom: 8rpx;
+}
+
+.user-role {
+  font-size: 26rpx;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* 未登录 */
+.login-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 60rpx 40rpx;
+  margin-bottom: 30rpx;
+}
+
+.login-icon {
+  font-size: 80rpx;
+  margin-bottom: 20rpx;
+}
+
+.login-text {
+  font-size: 30rpx;
+  color: #666666;
+  margin-bottom: 30rpx;
+}
+
+.login-btn {
+  width: 300rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  font-size: 30rpx;
+}
+
+/* 菜单 */
+.menu-section {
+  background: #ffffff;
+  border-radius: 20rpx;
+  margin-bottom: 30rpx;
+  overflow: hidden;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  padding: 32rpx;
+  border-bottom: 2rpx solid #f5f5f5;
+}
+
+.menu-item:last-child {
+  border-bottom: none;
+}
+
+.menu-icon {
+  font-size: 36rpx;
+  margin-right: 24rpx;
+}
+
+.menu-text {
+  flex: 1;
+  font-size: 30rpx;
+  color: #333333;
+}
+
+.menu-value {
+  font-size: 26rpx;
+  color: #999999;
+  margin-right: 16rpx;
+}
+
+.menu-arrow {
+  font-size: 32rpx;
+  color: #cccccc;
+}
+
+/* 退出登录 */
+.logout-section {
+  margin-top: 60rpx;
+}
+
+.logout-btn {
+  width: 100%;
+  height: 96rpx;
+  line-height: 96rpx;
+  background: #ffffff;
+  color: #ef4444;
+  font-size: 32rpx;
+  border-radius: 16rpx;
+  border: none;
+}
+</style>

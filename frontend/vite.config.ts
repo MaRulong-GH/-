@@ -11,6 +11,7 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    strictPort: false, // 如果3000被占用，自动尝试下一个端口
     host: true,
     proxy: {
       '/api': {

@@ -1,0 +1,176 @@
+<template>
+  <view class="page">
+    <view class="login-header">
+      <view class="logo">🐕</view>
+      <text class="title">宠物犬识别</text>
+      <text class="subtitle">登录您的账户</text>
+    </view>
+
+    <view class="login-form">
+      <view class="input-group">
+        <text class="input-label">用户名</text>
+        <input
+          class="input-field"
+          type="text"
+          v-model="form.username"
+          placeholder="请输入用户名"
+          :maxlength="20"
+        />
+      </view>
+
+      <view class="input-group">
+        <text class="input-label">密码</text>
+        <input
+          class="input-field"
+          type="password"
+          v-model="form.password"
+          placeholder="请输入密码"
+          :maxlength="20"
+        />
+      </view>
+
+      <button class="btn-primary login-btn" @click="handleLogin" :loading="loading">
+        登 录
+      </button>
+
+      <view class="register-link" @click="goToRegister">
+        还没有账号？<text class="link-text">立即注册</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive } from 'vue'
+import { useUserStore } from '../../stores/user'
+import { login } from '../../api/auth'
+
+const userStore = useUserStore()
+const loading = ref(false)
+
+const form = reactive({
+  username: '',
+  password: ''
+})
+
+// 登录
+const handleLogin = async () => {
+  if (!form.username.trim()) {
+    uni.showToast({ title: '请输入用户名', icon: 'none' })
+    return
+  }
+  if (!form.password.trim()) {
+    uni.showToast({ title: '请输入密码', icon: 'none' })
+    return
+  }
+
+  loading.value = true
+  try {
+    const res = await login({
+      username: form.username.trim(),
+      password: form.password
+    })
+
+    // 保存登录信息
+    userStore.setLoginInfo(res.data.token, res.data.userInfo)
+    
+    uni.showToast({ title: '登录成功', icon: 'success' })
+    
+    // 跳转到首页
+    setTimeout(() => {
+      uni.switchTab({ url: '/pages/index/index' })
+    }, 1500)
+  } catch (error: any) {
+    console.error('登录失败', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+// 跳转注册
+const goToRegister = () => {
+  uni.navigateTo({ url: '/pages/register/register' })
+}
+</script>
+
+<style scoped>
+.page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 50%, #f5f5f5 50%);
+  padding: 0 40rpx;
+}
+
+.login-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 100rpx 0 60rpx;
+}
+
+.logo {
+  font-size: 100rpx;
+  margin-bottom: 20rpx;
+}
+
+.title {
+  font-size: 44rpx;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 16rpx;
+}
+
+.subtitle {
+  font-size: 28rpx;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.login-form {
+  background: #ffffff;
+  border-radius: 24rpx;
+  padding: 50rpx 40rpx;
+  box-shadow: 0 8rpx 40rpx rgba(0, 0, 0, 0.1);
+}
+
+.input-group {
+  margin-bottom: 36rpx;
+}
+
+.input-label {
+  font-size: 28rpx;
+  color: #333333;
+  font-weight: 500;
+  margin-bottom: 16rpx;
+  display: block;
+}
+
+.input-field {
+  width: 100%;
+  height: 96rpx;
+  background: #f5f7fa;
+  border-radius: 16rpx;
+  padding: 0 30rpx;
+  font-size: 30rpx;
+  box-sizing: border-box;
+}
+
+.login-btn {
+  width: 100%;
+  height: 96rpx;
+  line-height: 96rpx;
+  margin-top: 20rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.register-link {
+  text-align: center;
+  margin-top: 40rpx;
+  font-size: 28rpx;
+  color: #666666;
+}
+
+.link-text {
+  color: #3b82f6;
+  font-weight: 500;
+}
+</style>
