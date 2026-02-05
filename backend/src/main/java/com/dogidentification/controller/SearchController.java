@@ -59,7 +59,7 @@ public class SearchController {
                 return Result.error(400, "请上传图片文件");
             }
 
-            // 1. 调用 AI 服务提取特征
+            // 1. 调用 AI 服务提取特征  /features/extract
             List<Double> features = aiService.extractFeatures(file);
             if (features == null || features.isEmpty()) {
                 return Result.error(500, "特征提取失败");
@@ -170,10 +170,10 @@ public class SearchController {
             }
 
             // 按相似度降序
-            finalResults.sort(Comparator.comparing(FindOwnerResult::getSimilarity).reversed());
+//            finalResults.sort(Comparator.comparing(FindOwnerResult::getSimilarity).reversed());
             //过滤相似的大于0.9的，前5个
             finalResults = finalResults.stream()
-                    .filter(result -> result.getSimilarity() > 0.85)  // 过滤相似度大于 0.9 的结果
+                    .filter(result -> result.getSimilarity() > 0.5)  // 过滤相似度大于 0.9 的结果
                     .sorted(Comparator.comparing(FindOwnerResult::getSimilarity).reversed())  // 按相似度降序排序
                     .limit(5)  // 只保留前 5 个结果
                     .collect(Collectors.toList());  // 收集为新的列表

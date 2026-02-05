@@ -34,7 +34,7 @@ public class AiServiceImpl implements AiService {
     @Override
     public List<Double> extractFeatures(MultipartFile file) {
         try {
-            String url = aiServiceUrl + "/test/extract";
+            String url = aiServiceUrl + "/features/extract";
             
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
