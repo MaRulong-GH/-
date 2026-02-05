@@ -9,6 +9,7 @@ import com.dogidentification.entity.User;
 import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.mapper.UserMapper;
+import com.dogidentification.service.FileUrlService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class UserDogController {
     private final DogMapper dogMapper;
     private final RegistrationMapper registrationMapper;
     private final UserMapper userMapper;
+    private final FileUrlService fileUrlService;
 
     @Operation(summary = "获取我的犬只列表")
     @GetMapping
@@ -57,7 +59,8 @@ public class UserDogController {
 
             Registration latest = registrationMapper.selectLatestByDogId(d.getId());
             if (latest != null) {
-                item.setImagePath(latest.getFilePath());
+                // 转换为完整URL
+                item.setImagePath(fileUrlService.getFileUrl(latest.getFilePath()));
             }
 
             resp.add(item);

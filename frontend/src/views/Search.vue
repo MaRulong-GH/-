@@ -195,7 +195,7 @@ const handleSearch = async () => {
 
 const buildImageUrl = (path?: string) => {
   if (!path) return ''
-  return `/api/v1/uploads/${path}`
+  return `${path}`
 }
 
 const openDetail = (item: FindOwnerResult) => {

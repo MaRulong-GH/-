@@ -90,6 +90,15 @@ file:
     max-size: 104857600  # 100MB
     allowed-types: jpg,jpeg,png,mp4,avi
 
+# MinIO对象存储配置
+minio:
+  endpoint: http://192.168.24.130:9000
+  accessKey: minioadmin
+  secretKey: minioadmin
+  bucketName: dog-identification
+  # 是否启用MinIO，启用后图片将保存到MinIO而非本地
+  enabled: true
+
 # 日志配置
 logging:
   level:

@@ -9,6 +9,7 @@ import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.mapper.UserMapper;
 import com.dogidentification.service.AiService;
+import com.dogidentification.service.FileUrlService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class SearchController {
     private final DogMapper dogMapper;
     private final RegistrationMapper registrationMapper;
     private final UserMapper userMapper;
+    private final FileUrlService fileUrlService;
 
     @Value("${ai.service.url}")
     private String aiServiceUrl;
@@ -152,7 +154,8 @@ public class SearchController {
                 item.setColor(dog.getColor());
                 item.setStatus(dog.getStatus());
                 if (registration != null) {
-                    item.setDogImagePath(registration.getFilePath());
+                    // 转换为完整URL
+                    item.setDogImagePath(fileUrlService.getFileUrl(registration.getFilePath()));
                 }
                 item.setSimilarity(similarity);
 

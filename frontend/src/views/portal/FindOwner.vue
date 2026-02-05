@@ -243,7 +243,7 @@ const formatSimilarity = (sim: number | undefined) => {
 // 因此前端访问路径为 /api/v1/uploads/{filePath}
 const buildImageUrl = (path?: string) => {
   if (!path) return ''
-  const url = `/api/v1/uploads/${path}`
+  const url = `${path}`
   console.log('构建图片URL:', url, '原始路径:', path)
   return url
 }

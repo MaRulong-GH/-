@@ -90,7 +90,7 @@ const handleDelete = async (dogId: number) => {
 
 const buildImageUrl = (path?: string) => {
   if (!path) return ''
-  return `/api/v1/uploads/${path}`
+  return `${path}`
 }
 </script>
 

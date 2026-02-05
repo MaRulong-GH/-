@@ -10,7 +10,8 @@ export const STATIC_URL = 'http://localhost:8080/api/v1'
 
 /**
  * 获取完整的图片URL
- * @param path 图片路径（相对路径，如：userId/yyyy/MM/dd/filename.jpg）
+ * 后端现在返回完整URL（支持MinIO和本地存储），此函数主要用于兼容处理
+ * @param path 图片路径（完整URL或相对路径）
  * @returns 完整URL
  */
 export function getImageUrl(path?: string): string {
@@ -19,14 +20,14 @@ export function getImageUrl(path?: string): string {
     return ''
   }
   
-  // 如果已经是完整URL则直接返回
+  // 如果已经是完整URL则直接返回（包括MinIO的URL）
   if (path.startsWith('http://') || path.startsWith('https://')) {
     return path
   }
   
-  // 后端静态资源映射：/api/v1/uploads/**
-  // 后端返回的路径格式：userId/yyyy/MM/dd/filename.jpg
-  // 需要拼接成：http://localhost:8080/api/v1/uploads/userId/yyyy/MM/dd/filename.jpg
+  // 兼容旧数据：后端静态资源映射 /api/v1/uploads/**
+  // 相对路径格式：userId/yyyy/MM/dd/filename.jpg
+  // 拼接成：http://localhost:8080/api/v1/uploads/userId/yyyy/MM/dd/filename.jpg
   const normalizedPath = path.startsWith('/') ? path.substring(1) : path
   const fullUrl = `${STATIC_URL}/uploads/${normalizedPath}`
   

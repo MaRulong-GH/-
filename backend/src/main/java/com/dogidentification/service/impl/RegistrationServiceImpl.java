@@ -8,6 +8,7 @@ import com.dogidentification.entity.Registration;
 import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.service.AiService;
+import com.dogidentification.service.MinioService;
 import com.dogidentification.service.RegistrationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final DogMapper dogMapper;
     private final RegistrationMapper registrationMapper;
     private final AiService aiService;
+    private final MinioService minioService;
     private final RestTemplate restTemplate = new RestTemplate();
 
     @Value("${file.upload.path:/data/uploads}")
@@ -135,8 +137,24 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * 保存文件
+     * 优先使用MinIO存储，若未启用则使用本地存储
      */
     private String saveFile(MultipartFile file, Long userId) throws IOException {
+        // 优先使用MinIO
+        if (minioService.isEnabled()) {
+            String objectName = minioService.uploadFile(file, userId);
+            log.info("文件已上传到MinIO: {}", objectName);
+            return objectName;
+        }
+        
+        // 回退到本地存储
+        return saveFileToLocal(file, userId);
+    }
+    
+    /**
+     * 保存文件到本地（备用方案）
+     */
+    private String saveFileToLocal(MultipartFile file, Long userId) throws IOException {
         // 创建上传目录
         String dateDir = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
         Path uploadDir = Paths.get(uploadPath, String.valueOf(userId), dateDir);
