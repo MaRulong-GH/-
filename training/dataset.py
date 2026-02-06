@@ -202,9 +202,38 @@ class TripletDataset(Dataset):
         return anchor_img, positive_img, negative_img, anchor_label
 
 
-def get_transforms(image_size: int = 224, is_train: bool = True):
-    """获取数据变换"""
-    if is_train:
+def get_transforms(image_size: int = 224, is_train: bool = True, use_strong_augmentation: bool = False):
+    """获取数据变换
+    
+    Args:
+        image_size: 输出图像尺寸
+        is_train: 是否为训练集
+        use_strong_augmentation: 是否使用强数据增强（提升泛化能力，适合个体识别任务）
+    """
+    if is_train and use_strong_augmentation:
+        # 强增强：适用于个体识别，模拟各种拍摄条件（光照、角度、遮挡等）
+        return transforms.Compose([
+            transforms.Resize((image_size + 32, image_size + 32)),
+            transforms.RandomCrop(image_size),
+            transforms.RandomHorizontalFlip(),
+            transforms.RandomRotation(20),
+            transforms.RandomPerspective(distortion_scale=0.2, p=0.3),  # 模拟不同角度拍摄
+            transforms.ColorJitter(
+                brightness=0.3,
+                contrast=0.3,
+                saturation=0.3,
+                hue=0.15
+            ),
+            transforms.RandomGrayscale(p=0.05),   # 偶尔灰度化，增强鲁棒性
+            transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 2.0)),  # 模拟模糊照片
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.485, 0.456, 0.406],
+                std=[0.229, 0.224, 0.225]
+            ),
+            transforms.RandomErasing(p=0.2, scale=(0.02, 0.15)),  # 随机遮挡，模拟部分遮挡
+        ])
+    elif is_train:
         return transforms.Compose([
             transforms.Resize((image_size + 32, image_size + 32)),
             transforms.RandomCrop(image_size),
@@ -239,17 +268,19 @@ def create_dataloaders(
     image_size: int = 224,
     num_workers: int = 4,
     use_triplet: bool = True,
-    use_gpu: bool = True  # 是否使用 GPU，影响 pin_memory 设置
+    use_gpu: bool = True,  # 是否使用 GPU，影响 pin_memory 设置
+    use_strong_augmentation: bool = False  # 是否使用强数据增强
 ) -> Tuple[DataLoader, DataLoader]:
     """
     创建数据加载器
     
     Args:
         use_gpu: 是否使用 GPU，如果为 True 则启用 pin_memory 以加速数据传输
+        use_strong_augmentation: 是否使用强数据增强（提升泛化能力）
     """
     import torch
     
-    train_transform = get_transforms(image_size, is_train=True)
+    train_transform = get_transforms(image_size, is_train=True, use_strong_augmentation=use_strong_augmentation)
     test_transform = get_transforms(image_size, is_train=False)
     
     train_dataset = StanfordDogsDataset(

@@ -1,5 +1,14 @@
 """
 训练脚本：使用 Stanford Dogs Dataset 微调 ViT 模型
+
+配置说明：
+    - 所有训练配置都在 training/config.py 中定义
+    - 直接运行 train.py 会使用 config.py 中的所有配置
+    - 命令行参数仅作为可选覆盖，用于临时调整部分参数
+    
+使用方式：
+    1. 推荐：在 config.py 中配置所有参数，然后直接运行 train.py
+    2. 可选：通过命令行参数临时覆盖部分配置
 """
 import os
 import sys
@@ -55,7 +64,8 @@ class Trainer:
             image_size=config.image_size,
             num_workers=config.num_workers,
             use_triplet=True,
-            use_gpu=(self.device.type == 'cuda')
+            use_gpu=(self.device.type == 'cuda'),
+            use_strong_augmentation=getattr(config, 'use_strong_augmentation', False)
         )
         
         # 获取类别数量
@@ -114,7 +124,36 @@ class Trainer:
         # 早停：验证 Recall@1 连续不提升的 epoch 数
         self.patience = getattr(config, 'early_stop_patience', 10)
         self.patience_counter = 0
+        # 从 checkpoint 继续训练时的起始 epoch
+        self.start_epoch = 1
+
+        # 从 checkpoint 恢复（在第一轮基础上继续训练）
+        self.resume_from_path = None
+        if getattr(config, 'resume_from', None) and os.path.isfile(config.resume_from):
+            self.resume_from_path = config.resume_from
+            self._load_checkpoint(config.resume_from)
     
+    def _load_checkpoint(self, path: str):
+        """从 checkpoint 恢复模型、优化器、调度器及最佳指标，用于继续训练"""
+        logger.info(f"从 checkpoint 恢复: {path}")
+        checkpoint = torch.load(path, map_location=self.device)
+        self.model.load_state_dict(checkpoint['model_state_dict'], strict=True)
+        if 'optimizer_state_dict' in checkpoint and checkpoint['optimizer_state_dict'] is not None:
+            try:
+                self.optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
+            except Exception as e:
+                logger.warning(f"恢复优化器状态失败，使用新优化器: {e}")
+        if 'scheduler_state_dict' in checkpoint and checkpoint['scheduler_state_dict'] is not None:
+            try:
+                self.scheduler.load_state_dict(checkpoint['scheduler_state_dict'])
+            except Exception as e:
+                logger.warning(f"恢复学习率调度器失败，使用新调度器: {e}")
+        self.start_epoch = checkpoint['epoch'] + 1
+        self.best_recall_at_1 = checkpoint.get('recall_at_1') or 0.0
+        self.best_epoch = checkpoint['epoch']
+        self.best_train_loss = checkpoint.get('loss', float('inf'))
+        logger.info(f"已恢复至 epoch {checkpoint['epoch']}，将从 epoch {self.start_epoch} 继续训练，当前最佳 Recall@1: {self.best_recall_at_1:.4f}")
+
     def _setup_device(self, preferred_device: str) -> torch.device:
         """设置训练设备，优先使用 GPU"""
         if preferred_device.lower() == 'cuda' and torch.cuda.is_available():
@@ -419,8 +458,29 @@ class Trainer:
     
     def train(self):
         """完整训练流程"""
-        logger.info("Starting training...")
-        logger.info(f"Config: {self.config}")
+        logger.info("=" * 80)
+        logger.info("开始训练")
+        logger.info("=" * 80)
+        
+        # 打印本次训练的模型来源
+        if self.resume_from_path:
+            logger.info(f"📦 训练模型来源: {self.resume_from_path}")
+            logger.info(f"   从 checkpoint 恢复，继续训练")
+        else:
+            logger.info(f"📦 训练模型来源: 从头开始训练（使用预训练 {self.config.model_name}）")
+        
+        # 打印输出目录
+        logger.info(f"💾 模型输出目录: {os.path.abspath(self.config.output_dir)}")
+        logger.info(f"   所有 checkpoint 和 best_model.pth 将保存到此目录")
+        
+        # 打印训练配置摘要
+        logger.info(f"📊 训练配置:")
+        logger.info(f"   基础模型: {self.config.model_name}")
+        logger.info(f"   特征维度: {self.config.feature_dim} → 嵌入维度: {self.config.embedding_dim}")
+        logger.info(f"   训练轮次: epoch {self.start_epoch} 到 epoch {self.config.num_epochs} (共 {self.config.num_epochs - self.start_epoch + 1} 个 epoch)")
+        logger.info(f"   批次大小: {self.config.batch_size} (梯度累积: {self.gradient_accumulation_steps} 步)")
+        logger.info(f"   学习率: {self.config.learning_rate}")
+        logger.info("=" * 80)
         
         # GPU 训练前清理缓存
         if self.device.type == 'cuda':
@@ -428,7 +488,7 @@ class Trainer:
             torch.cuda.reset_peak_memory_stats()
             logger.info("已清理 GPU 缓存")
         
-        for epoch in range(1, self.config.num_epochs + 1):
+        for epoch in range(self.start_epoch, self.config.num_epochs + 1):
             # 训练
             train_loss = self.train_epoch(epoch)
             logger.info(f"Epoch {epoch}, Train Loss: {train_loss:.4f}")
@@ -501,28 +561,60 @@ class Trainer:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Train dog feature extractor")
-    parser.add_argument('--data_root', type=str, default=r"D:\datasets\stanford_dogs",
-                        help="Path to Stanford Dogs dataset")
-    parser.add_argument('--output_dir', type=str, default=r"D:\models\dog_vit_finetuned",
-                        help="Output directory for checkpoints")
-    parser.add_argument('--batch_size', type=int, default=32,
-                        help="Batch size (will be auto-adjusted based on GPU memory)")
-    parser.add_argument('--num_epochs', type=int, default=50,
-                        help="Number of epochs")
-    parser.add_argument('--learning_rate', type=float, default=1e-4,
-                        help="Learning rate")
-    parser.add_argument('--device', type=str, default='cuda',
+    """
+    训练入口函数
+    
+    所有配置默认从 training/config.py 读取。
+    命令行参数仅作为可选覆盖，不传参数时直接使用 config.py 的配置。
+    
+    使用方式：
+        1. 直接运行（推荐）：python training/train.py
+           使用 config.py 中的所有配置
+        
+        2. 命令行覆盖部分参数：
+           python training/train.py --num_epochs 100 --learning_rate 5e-5
+           只覆盖指定的参数，其他仍使用 config.py 的配置
+    """
+    # 读取 config.py 的默认配置（这是主要配置源）
+    default_config = TrainingConfig()
+    
+    # 命令行参数（仅作为可选覆盖，默认值都来自 config.py）
+    parser = argparse.ArgumentParser(
+        description="训练狗狗特征提取模型（所有配置默认从 training/config.py 读取）",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+示例：
+  直接运行（使用 config.py 的所有配置）:
+    python training/train.py
+  
+  覆盖部分参数:
+    python training/train.py --num_epochs 100 --learning_rate 5e-5
+        """
+    )
+    
+    parser.add_argument('--data_root', type=str, default=default_config.data_root,
+                        help=f"数据集根目录（默认: {default_config.data_root}）")
+    parser.add_argument('--output_dir', type=str, default=default_config.output_dir,
+                        help=f"模型输出目录（默认: {default_config.output_dir}）")
+    parser.add_argument('--batch_size', type=int, default=default_config.batch_size,
+                        help=f"批次大小（默认: {default_config.batch_size}，会根据 GPU 显存自动调整）")
+    parser.add_argument('--num_epochs', type=int, default=default_config.num_epochs,
+                        help=f"训练轮数（默认: {default_config.num_epochs}）")
+    parser.add_argument('--learning_rate', type=float, default=default_config.learning_rate,
+                        help=f"学习率（默认: {default_config.learning_rate}）")
+    parser.add_argument('--device', type=str, default=default_config.device,
                         choices=['cuda', 'cpu'],
-                        help="Device to use for training (default: cuda, auto-fallback to CPU if CUDA unavailable)")
-    parser.add_argument('--gradient_accumulation_steps', type=int, default=1,
-                        help="Number of gradient accumulation steps (default: 1, auto-adjusted for small VRAM)")
-    parser.add_argument('--resume', type=str, default=None,
-                        help="Path to checkpoint to resume from")
+                        help=f"训练设备（默认: {default_config.device}）")
+    parser.add_argument('--gradient_accumulation_steps', type=int, 
+                        default=default_config.gradient_accumulation_steps,
+                        help=f"梯度累积步数（默认: {default_config.gradient_accumulation_steps}）")
+    parser.add_argument('--resume', type=str, default=default_config.resume_from,
+                        help=f"从 checkpoint 继续训练（默认: {default_config.resume_from or 'None（从头开始）'}）")
     
     args = parser.parse_args()
     
-    # 创建配置
+    # 创建配置：命令行参数覆盖 config.py 的默认值
+    # 如果命令行未传参数，则使用 config.py 的值
     config = TrainingConfig(
         data_root=args.data_root,
         output_dir=args.output_dir,
@@ -530,7 +622,8 @@ def main():
         num_epochs=args.num_epochs,
         learning_rate=args.learning_rate,
         device=args.device,
-        gradient_accumulation_steps=args.gradient_accumulation_steps
+        gradient_accumulation_steps=args.gradient_accumulation_steps,
+        resume_from=args.resume if args.resume else default_config.resume_from
     )
     
     # 创建训练器并开始训练
