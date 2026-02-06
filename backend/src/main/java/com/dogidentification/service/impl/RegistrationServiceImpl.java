@@ -84,7 +84,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             registration.setFileSize(file.getSize());
             registration.setFrameCount(1);
             registration.setStatus("PROCESSING");
-            registration.setFeatureDim(768);
+            registration.setFeatureDim(512);
+//            registration.setFeatureDim(768); //默认使用768维度
             registration.setCreatedAt(LocalDateTime.now());
             registration.setUpdatedAt(LocalDateTime.now());
             registrationMapper.insert(registration);

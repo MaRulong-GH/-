@@ -1,29 +1,46 @@
+# ==========================================
+# AI Service Dependencies
+# 更新日期: 2026-02-05
+# ==========================================
+
 # Web框架
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
 python-multipart==0.0.6
+starlette==0.27.0
 
-# 深度学习框架
-torch==2.2.0
-torchvision==0.17.0
-transformers==4.40.0
-timm==0.9.12  # Vision Transformer支持
+# 深度学习框架（PyTorch 2.10 + CUDA）
+torch==2.10.0
+torchvision==0.25.0
+torchaudio==2.10.0
+
+# Transformer 模型
+transformers==5.0.0
+timm==0.9.12
+safetensors==0.7.0
+tokenizers==0.22.2
 
 # 图像处理
 opencv-python==4.8.1.78
 Pillow==10.1.0
-numpy==1.24.3
+numpy==1.26.4
 
 # 向量数据库
-pymilvus==2.6.8
+pymilvus>=2.6.8
+# Protobuf 版本说明：
+# - pymilvus 2.6.8 包含 protobuf 5.27.2 生成的代码
+# - transformers 5.0.0 可能需要 protobuf 5.28.0
+# - 版本不匹配会产生警告但不影响功能
+# - 如需消除警告，可降级: pip install "protobuf==5.27.2"
+protobuf>=5.27.2  # 保持向后兼容，允许 5.27.2 和 5.28.0
 
-# 工具库
+# 配置和验证
 pydantic==2.7.0
 pydantic-settings==2.12.0
 python-dotenv==1.2.1
-aiofiles==23.2.1
 
-# HTTP客户端
+# 异步IO
+aiofiles==23.2.1
 httpx==0.25.1
 
 # 日志
@@ -32,16 +49,11 @@ loguru==0.1.0
 # 视频处理
 ffmpeg-python==0.2.0
 
-# 工具
+# 训练工具
 tqdm==4.66.1
+scipy==1.11.4
+# tensorboard 已移除（如需要训练可视化，可单独安装）
 
-#
+# 通用工具
 six==1.16.0
-
-#
-pydantic-settings
-
-#
-pymilvus
-
-
+huggingface_hub==1.3.5

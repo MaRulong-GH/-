@@ -1,0 +1,10 @@
+# 训练可视化包（与 pymilvus 不兼容，需要单独环境）
+torch==2.10.0
+torchvision==0.25.0
+timm==0.9.12
+Pillow==10.1.0
+numpy==1.26.4
+tensorboard==2.18.0  # 使用较新版本
+protobuf>=5.27.2  # 保持与 pymilvus 兼容
+tqdm~=4.67.3
+scipy~=1.17.0
