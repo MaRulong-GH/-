@@ -80,7 +80,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             String vectorType = request.getVectorType();
             registration.setVectorType(vectorType != null ? vectorType : "BODY");
             registration.setFilePath(filePath);
-            registration.setFileType(file.getContentType());
+            // DB file_type 为 VARCHAR(20)，只存 MIME 子类型或截断
+            registration.setFileType(truncateFileType(file.getContentType(), 20));
             registration.setFileSize(file.getSize());
             registration.setFrameCount(1);
             registration.setStatus("PROCESSING");
@@ -239,6 +240,13 @@ public class RegistrationServiceImpl implements RegistrationService {
             log.warn("使用临时vectorId: {}", vectorId);
             return vectorId;
         }
+    }
+
+    /** DB file_type 列为 VARCHAR(20)，将 MIME 类型缩短：取子类型（如 image/jpeg -> jpeg）或截断至 maxLen。 */
+    private static String truncateFileType(String contentType, int maxLen) {
+        if (contentType == null || contentType.isEmpty()) return null;
+        String part = contentType.contains("/") ? contentType.substring(contentType.lastIndexOf('/') + 1) : contentType;
+        return part.length() <= maxLen ? part : part.substring(0, maxLen);
     }
 }
 

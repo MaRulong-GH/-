@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS registrations (
     dog_id BIGINT NOT NULL COMMENT '犬只ID',
     registration_type ENUM('IMAGE', 'VIDEO', 'MULTI_IMAGE') NOT NULL COMMENT '注册类型',
     file_path VARCHAR(500) COMMENT '文件路径',
-    file_type VARCHAR(20) COMMENT '文件类型',
+    file_type VARCHAR(64) COMMENT '文件类型(MIME)',
     file_size BIGINT COMMENT '文件大小(字节)',
     frame_count INT DEFAULT 1 COMMENT '帧数/图片数',
     vector_id VARCHAR(100) NOT NULL COMMENT 'Milvus向量ID',
