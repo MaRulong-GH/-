@@ -166,7 +166,7 @@ class TripletDataset(Dataset):
     每次返回 (anchor, positive, negative) 三元组
     """
     
-    def __init__(self, base_dataset: StanfordDogsDataset):
+    def __init__(self, base_dataset):
         self.base_dataset = base_dataset
         
         # 构建每个类别的样本索引
@@ -269,38 +269,64 @@ def create_dataloaders(
     num_workers: int = 4,
     use_triplet: bool = True,
     use_gpu: bool = True,  # 是否使用 GPU，影响 pin_memory 设置
-    use_strong_augmentation: bool = False  # 是否使用强数据增强
+    use_strong_augmentation: bool = False,  # 是否使用强数据增强
+    dataset_name: str = "stanford_dogs",  # 数据集类型
+    stanford_dogs_root: Optional[str] = None  # combined 模式下的 Stanford Dogs 路径
 ) -> Tuple[DataLoader, DataLoader]:
     """
     创建数据加载器
     
     Args:
+        data_root: 主数据集根目录
         use_gpu: 是否使用 GPU，如果为 True 则启用 pin_memory 以加速数据传输
         use_strong_augmentation: 是否使用强数据增强（提升泛化能力）
+        dataset_name: 数据集类型 - "stanford_dogs", "dogfacenet", "combined"
+        stanford_dogs_root: combined 模式下 Stanford Dogs 的路径
     """
     import torch
+    from torch.utils.data import ConcatDataset
     
     train_transform = get_transforms(image_size, is_train=True, use_strong_augmentation=use_strong_augmentation)
     test_transform = get_transforms(image_size, is_train=False)
     
-    train_dataset = StanfordDogsDataset(
-        root=data_root,
-        split="train",
-        transform=train_transform
-    )
-    
-    test_dataset = StanfordDogsDataset(
-        root=data_root,
-        split="test",
-        transform=test_transform
-    )
+    if dataset_name == "dogfacenet":
+        from dogfacenet_dataset import DogFaceNetDataset
+        train_base = DogFaceNetDataset(root=data_root, split="train", transform=train_transform)
+        test_base = DogFaceNetDataset(root=data_root, split="test", transform=test_transform)
+        logger.info(f"使用 DogFaceNet 数据集（个体识别），{len(train_base.classes)} 个个体")
+    elif dataset_name == "combined":
+        from dogfacenet_dataset import DogFaceNetDataset
+        # 合并两个数据集
+        sd_root = stanford_dogs_root or data_root
+        sd_train = StanfordDogsDataset(root=sd_root, split="train", transform=train_transform)
+        sd_test = StanfordDogsDataset(root=sd_root, split="test", transform=test_transform)
+        dfn_train = DogFaceNetDataset(root=data_root, split="train", transform=train_transform)
+        dfn_test = DogFaceNetDataset(root=data_root, split="test", transform=test_transform)
+        # 对 DogFaceNet 的标签做偏移，避免与 Stanford Dogs 冲突
+        offset = len(sd_train.classes)
+        for i in range(len(dfn_train.samples)):
+            path, label = dfn_train.samples[i]
+            dfn_train.samples[i] = (path, label + offset)
+        for i in range(len(dfn_test.samples)):
+            path, label = dfn_test.samples[i]
+            dfn_test.samples[i] = (path, label + offset)
+        # 合并
+        train_base = _CombinedDataset(sd_train, dfn_train, offset)
+        test_base = _CombinedDataset(sd_test, dfn_test, offset)
+        logger.info(f"使用合并数据集: Stanford Dogs ({len(sd_train.classes)} 品种) + DogFaceNet ({len(dfn_train.classes)} 个体)")
+    else:
+        # 默认: Stanford Dogs
+        train_base = StanfordDogsDataset(root=data_root, split="train", transform=train_transform)
+        test_base = StanfordDogsDataset(root=data_root, split="test", transform=test_transform)
+        logger.info(f"使用 Stanford Dogs 数据集（品种分类），{len(train_base.classes)} 个品种")
     
     if use_triplet:
-        train_dataset = TripletDataset(train_dataset)
+        train_dataset = TripletDataset(train_base)
+    else:
+        train_dataset = train_base
     
     # GPU 训练时启用 pin_memory 和非阻塞传输
     pin_memory = use_gpu and torch.cuda.is_available()
-    # 非阻塞传输需要 pin_memory=True
     prefetch_factor = 2 if pin_memory else None
     
     train_loader = DataLoader(
@@ -311,11 +337,11 @@ def create_dataloaders(
         pin_memory=pin_memory,
         drop_last=True,
         prefetch_factor=prefetch_factor,
-        persistent_workers=num_workers > 0  # 保持 worker 进程活跃
+        persistent_workers=num_workers > 0
     )
     
     test_loader = DataLoader(
-        test_dataset,
+        test_base,
         batch_size=batch_size,
         shuffle=False,
         num_workers=num_workers,
@@ -325,3 +351,31 @@ def create_dataloaders(
     )
     
     return train_loader, test_loader
+
+
+class _CombinedDataset:
+    """合并两个数据集，统一 samples/classes 接口供 TripletDataset 使用"""
+    def __init__(self, dataset_a, dataset_b, label_offset: int):
+        self.samples = list(dataset_a.samples) + list(dataset_b.samples)
+        self.classes = list(dataset_a.classes) + [f"dfn_{c}" for c in dataset_b.classes]
+        self.class_to_idx = {c: i for i, c in enumerate(self.classes)}
+        self.transform_a = dataset_a.transform
+        self.transform_b = dataset_b.transform
+        self._dataset_a = dataset_a
+        self._dataset_b = dataset_b
+        self._len_a = len(dataset_a)
+    
+    def __len__(self):
+        return len(self.samples)
+    
+    def __getitem__(self, idx):
+        img_path, label = self.samples[idx]
+        image = Image.open(img_path).convert("RGB")
+        # 使用对应数据集的 transform
+        if idx < self._len_a:
+            if self.transform_a:
+                image = self.transform_a(image)
+        else:
+            if self.transform_b:
+                image = self.transform_b(image)
+        return image, label

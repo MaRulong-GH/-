@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # 是否使用微调模型
     USE_FINETUNED_MODEL: bool = True
     # # 微调模型的路径
-    FINETUNED_MODEL_PATH: Optional[str] = "D:/models/dog_vit_finetuned2/dog_feature_extractor.pth"
+    FINETUNED_MODEL_PATH: Optional[str] = r"D:\models\dog_vit_dogfacenet/dog_feature_extractor.pth"
     # # 特征维度
     FEATURE_DIM: int = 512
 

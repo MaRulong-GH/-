@@ -9,8 +9,15 @@ from typing import Optional
 @dataclass
 class TrainingConfig:
     # 数据集配置
-    dataset_name: str = "stanford_dogs"
-    data_root: str = r"D:\datasets\stanford_dogs"  # 数据集根目录
+    #stanford_dogs的配置
+    # dataset_name: str = "stanford_dogs"
+    # data_root: str = r"D:\datasets\stanford_dogs"  # 数据集根目录
+    # 可选: "stanford_dogs", "dogfacenet", "combined"（两个数据集合并训练）
+    #dogfacenet的配置
+    dataset_name: str = "dogfacenet"
+    data_root: str = r"D:\datasets\dogfacenet"  # DogFaceNet 数据集根目录
+    # Stanford Dogs 数据集路径（dataset_name="combined" 时需要）
+    # stanford_dogs_root: str = r"D:\datasets\stanford_dogs"
     
     # 模型配置
     model_name: str = "vit_base_patch16_224"  # timm模型名
@@ -37,10 +44,11 @@ class TrainingConfig:
     use_strong_augmentation: bool = True  # 启用更强的数据增强
     
     # 保存配置
-    output_dir: str = r"D:\models\dog_vit_finetuned3"
+    # output_dir: str = r"D:\models\dog_vit_finetuned3"
+    output_dir: str = r"D:\models\dog_vit_dogfacenet"
     save_every_epochs: int = 5
-    # 从第二轮最佳 checkpoint 继续训练（第三轮）
-    resume_from: Optional[str] = r"D:/models/dog_vit_finetuned2/checkpoint_epoch_1.pth"
+    # 从之前最佳 checkpoint 继续训练（基于已有微调模型）
+    resume_from: Optional[str] = r"D:/models/dog_vit_finetuned/checkpoint_epoch_1.pth"
     
     # 设备配置
     device: str = "cuda"

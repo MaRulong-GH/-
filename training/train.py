@@ -65,7 +65,9 @@ class Trainer:
             num_workers=config.num_workers,
             use_triplet=True,
             use_gpu=(self.device.type == 'cuda'),
-            use_strong_augmentation=getattr(config, 'use_strong_augmentation', False)
+            use_strong_augmentation=getattr(config, 'use_strong_augmentation', False),
+            dataset_name=getattr(config, 'dataset_name', 'stanford_dogs'),
+            stanford_dogs_root=getattr(config, 'stanford_dogs_root', None)
         )
         
         # 获取类别数量

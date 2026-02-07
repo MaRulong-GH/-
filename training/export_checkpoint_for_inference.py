@@ -50,7 +50,7 @@ def main():
     parser.add_argument(
         "--checkpoint",
         type=str,
-        default=r"D:\models\dog_vit_finetuned2\checkpoint_epoch_1.pth",
+        default=r"D:\models\dog_vit_dogfacenet\checkpoint_epoch_2.pth",
         help="训练 checkpoint 路径（如 checkpoint_epoch_1.pth）",
     )
     parser.add_argument(
