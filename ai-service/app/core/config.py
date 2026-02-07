@@ -18,17 +18,20 @@ class Settings(BaseSettings):
     # # 特征维度：微调模型=512，预训练ViT=768（必须与当前模型一致）
     # FEATURE_DIM: int = 512
     DEVICE: str = "cuda"  # cuda or cpu
-    # 是否使用微调模型
-    USE_FINETUNED_MODEL: bool = True
-    # # 微调模型的路径
-    FINETUNED_MODEL_PATH: Optional[str] = r"D:\models\dog_vit_dogfacenet/dog_feature_extractor.pth"
-    # # 特征维度
-    FEATURE_DIM: int = 512
 
-    #使用默认模型
-    # USE_FINETUNED_MODEL: bool = False
-    # FINETUNED_MODEL_PATH: Optional[str] = None
-    # FEATURE_DIM: int = 768
+    # ===== 模型配置 =====
+    # True=使用微调模型, False=使用预训练 ViT
+    USE_FINETUNED_MODEL: bool = True
+    # 微调模型路径（ConvNeXt 或 ViT 均可，自动识别）
+    FINETUNED_MODEL_PATH: Optional[str] = r"D:/models/dog_convnext_arcface/dog_feature_extractor16.pth"
+    # 特征维度（必须与模型输出一致）
+    FEATURE_DIM: int = 512
+    MODEL_PATH: Optional[str] = None  # 预训练 ViT 路径
+
+    # ===== YOLOv8 检测配置 =====
+    USE_DETECTION: bool = True         # 是否启用 YOLOv8 狗检测
+    YOLO_MODEL: str = "yolov8n.pt"     # YOLOv8 模型（n 最快）
+    YOLO_MODEL_PATH: Optional[str] = None  # 本地模型路径（可选）
 
 
 

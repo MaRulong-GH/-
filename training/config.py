@@ -1,5 +1,7 @@
 """
 训练配置文件
+
+新架构: YOLOv8 检测 + ConvNeXt-Base + ArcFace Loss
 """
 import os
 from dataclasses import dataclass
@@ -8,75 +10,68 @@ from typing import Optional
 
 @dataclass
 class TrainingConfig:
-    # 数据集配置
-    #stanford_dogs的配置
-    # dataset_name: str = "stanford_dogs"
-    # data_root: str = r"D:\datasets\stanford_dogs"  # 数据集根目录
-    # 可选: "stanford_dogs", "dogfacenet", "combined"（两个数据集合并训练）
-    #dogfacenet的配置
+    # ==================== 数据集配置 ====================
+    # 可选: "stanford_dogs", "dogfacenet", "combined"
     dataset_name: str = "dogfacenet"
-    data_root: str = r"D:\datasets\dogfacenet"  # DogFaceNet 数据集根目录
-    # Stanford Dogs 数据集路径（dataset_name="combined" 时需要）
-    # stanford_dogs_root: str = r"D:\datasets\stanford_dogs"
-    
-    # 模型配置
-    model_name: str = "vit_base_patch16_224"  # timm模型名
+    data_root: str = r"D:\datasets\dogfacenet"
+    stanford_dogs_root: str = r"D:\datasets\stanford_dogs"
+
+    # ==================== 模型配置（新架构） ====================
+    # ConvNeXt-Base: 比 ViT 更适合细粒度识别，1024 维输出
+    model_name: str = "convnext_base.fb_in22k_ft_in1k"
     pretrained: bool = True
-    feature_dim: int = 768  # 特征维度
-    embedding_dim: int = 512  # 嵌入维度（用于度量学习）
-    
-    # 训练配置
+    feature_dim: int = 1024       # ConvNeXt-Base backbone 输出维度
+    embedding_dim: int = 512      # 最终嵌入维度（存入向量库）
+    dropout: float = 0.3          # Embedding Head dropout
+
+    # ==================== 损失函数配置 ====================
+    # 可选: "arcface", "triplet", "combined"
+    loss_type: str = "arcface"
+    # ArcFace 参数
+    arcface_scale: float = 30.0   # 缩放因子 s
+    arcface_margin: float = 0.5   # 角度间隔 m（弧度）
+    label_smoothing: float = 0.1  # 标签平滑
+    # Triplet 参数（loss_type="triplet" 或 "combined" 时使用）
+    triplet_margin: float = 0.3
+    # Combined 损失权重
+    triplet_weight: float = 0.3
+    arcface_weight: float = 0.7
+
+    # ==================== 训练配置 ====================
     batch_size: int = 32
     num_epochs: int = 50
-    learning_rate: float = 2e-5        # 第三轮：降低学习率，减缓过拟合
-    weight_decay: float = 5e-4         # 加大正则化，抑制过拟合
-    warmup_epochs: int = 3             # 缩短 warmup，让模型尽早稳定学习
+    learning_rate: float = 2e-4        # ConvNeXt 推荐较高初始学习率
+    weight_decay: float = 5e-2         # ConvNeXt 官方推荐 0.05
+    warmup_epochs: int = 5
     gradient_accumulation_steps: int = 1
-    label_smoothing: float = 0.1       # 标签平滑，减缓过拟合
-    
-    # 度量学习配置
-    margin: float = 0.3               # 降低 margin，让模型更稳定地学习细粒度差异
-    mining_type: str = "semi-hard"     # 改为 semi-hard mining，比 hard 更稳定
-    
-    # 数据增强（第三轮加强增强，提升泛化能力）
+
+    # Backbone 冻结策略（防止小数据集过拟合）
+    freeze_backbone: bool = True       # 前 N 个 epoch 冻结 backbone
+    unfreeze_epoch: int = 5            # 第 N 个 epoch 解冻 backbone
+
+    # ==================== YOLOv8 检测配置 ====================
+    use_detection: bool = False         # 训练时是否使用检测裁剪（建议先离线预处理）
+    yolo_model: str = "yolov8m.pt"     # YOLOv8 模型（n/s/m/l/x）
+    yolo_confidence: float = 0.3       # 检测置信度
+    detection_padding: float = 0.1     # 裁剪 padding
+
+    # ==================== 数据增强 ====================
     image_size: int = 224
     use_augmentation: bool = True
-    use_strong_augmentation: bool = True  # 启用更强的数据增强
-    
-    # 保存配置
-    # output_dir: str = r"D:\models\dog_vit_finetuned3"
-    output_dir: str = r"D:\models\dog_vit_dogfacenet"
+    use_strong_augmentation: bool = True
+
+    # ==================== 保存配置 ====================
+    output_dir: str = r"D:\models\dog_convnext_arcface"
     save_every_epochs: int = 5
-    # 从之前最佳 checkpoint 继续训练（基于已有微调模型）
-    resume_from: Optional[str] = r"D:/models/dog_vit_finetuned/checkpoint_epoch_1.pth"
-    
-    # 设备配置
+    resume_from: Optional[str] = None  # 从头训练 ConvNeXt（不从旧 ViT checkpoint 恢复）
+
+    # ==================== 设备配置 ====================
     device: str = "cuda"
     num_workers: int = 4
-    
-    # 日志配置
+
+    # ==================== 日志配置 ====================
     log_every_steps: int = 50
     eval_every_epochs: int = 1
-    
-    # 早停：验证 Recall@1 连续多少 epoch 不提升则停止
+
+    # ==================== 早停 ====================
     early_stop_patience: int = 10
-
-
-# 数据集路径配置
-STANFORD_DOGS_STRUCTURE = """
-Stanford Dogs Dataset 目录结构:
-{data_root}/
-├── Images/
-│   ├── n02085620-Chihuahua/
-│   │   ├── n02085620_10074.jpg
-│   │   └── ...
-│   ├── n02085782-Japanese_spaniel/
-│   └── ...
-├── Annotation/
-│   └── ...
-├── lists/
-│   ├── train_list.mat
-│   ├── test_list.mat
-│   └── ...
-└── file_list.mat
-"""

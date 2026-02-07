@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS registrations (
                                              registration_type ENUM('IMAGE', 'VIDEO', 'MULTI_IMAGE') NOT NULL COMMENT '注册类型',
                                              vector_type ENUM('NOSE', 'BODY') DEFAULT 'BODY' COMMENT '向量类型: NOSE-鼻纹/正面照, BODY-全身照',
                                              file_path VARCHAR(500) COMMENT '文件路径',
-                                             file_type VARCHAR(20) COMMENT '文件类型',
+                                             file_type VARCHAR(64) COMMENT '文件类型(MIME)',
                                              file_size BIGINT COMMENT '文件大小(字节)',
                                              frame_count INT DEFAULT 1 COMMENT '帧数/图片数',
                                              vector_id VARCHAR(100) COMMENT 'Milvus向量ID',
