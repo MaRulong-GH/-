@@ -50,13 +50,13 @@ def main():
     parser.add_argument(
         "--checkpoint",
         type=str,
-        default=r"D:\models\dog_vit_dogfacenet\checkpoint_epoch_2.pth",
+        default=r"D:\models\dog_vit_dogfacenet\best_model.pth",
         help="训练 checkpoint 路径（如 checkpoint_epoch_1.pth）",
     )
     parser.add_argument(
         "--output",
         type=str,
-        default=r"D:\models\dog_vit_finetuned2\dog_feature_extractor.pth",
+        default=r"D:\models\dog_vit_dogfacenet\best_model25.pth",
         help="输出的推理模型路径（供 AI 服务加载）",
     )
     args = parser.parse_args()

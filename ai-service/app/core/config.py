@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # 是否使用微调模型
     USE_FINETUNED_MODEL: bool = True
     # # 微调模型的路径
-    FINETUNED_MODEL_PATH: Optional[str] = r"D:\models\dog_vit_dogfacenet/dog_feature_extractor.pth"
+    FINETUNED_MODEL_PATH: Optional[str] = r"D:\models\dog_convnext_arcface/dog_feature_extractor25.pth"
     # # 特征维度
     FEATURE_DIM: int = 512
 
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     ALLOWED_VIDEO_TYPES: list = ["video/mp4", "video/avi"]
     
     # Milvus配置
-    MILVUS_HOST: str = "192.168.24.130"
+    MILVUS_HOST: str = "192.168.188.128"
     MILVUS_PORT: int = 19530
     MILVUS_COLLECTION: str = "dog_features"
     

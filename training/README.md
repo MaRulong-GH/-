@@ -51,6 +51,8 @@ if torch.cuda.is_available():
 cd ai-service
 pip install -r requirements.txt
 
+#配置清华源
+-i https://pypi.tuna.tsinghua.edu.cn/simple
 # 额外安装训练依赖（scipy 和 tqdm 已在 requirements.txt 中）
 # tensorboard 是可选的，用于训练可视化（如需要可单独安装）
 # pip install tensorboard
