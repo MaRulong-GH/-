@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # True=使用微调模型, False=使用预训练 ViT
     USE_FINETUNED_MODEL: bool = True
     # 微调模型路径（ConvNeXt 或 ViT 均可，自动识别）
-    FINETUNED_MODEL_PATH: Optional[str] = r"D:/models/dog_convnext_arcface/dog_feature_extractor16.pth"
+    FINETUNED_MODEL_PATH: Optional[str] = r"D:/models/dog_convnext_arcface/dog_feature_extractor25.pth"
     # 特征维度（必须与模型输出一致）
     FEATURE_DIM: int = 512
     MODEL_PATH: Optional[str] = None  # 预训练 ViT 路径
