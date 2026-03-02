@@ -175,8 +175,8 @@ def register_dog_image(
 def main() -> None:
     parser = argparse.ArgumentParser(description="后端犬只注册测试：先清空用户2的犬只，再用 DogFaceNet 前10个文件夹注册")
     parser.add_argument("--base-url", default=env_or_default("REGISTRATION_BASE_URL", DEFAULT_BASE_URL), help="后端 base URL")
-    parser.add_argument("--username", default=env_or_default("USER2_USERNAME", "admin"), help="用户 id=2 的用户名")
-    parser.add_argument("--password", default=env_or_default("USER2_PASSWORD", "admin123"), help="用户 id=2 的密码")
+    parser.add_argument("--username", default=env_or_default("USER2_USERNAME", "test"), help="用户 id=2 的用户名")
+    parser.add_argument("--password", default=env_or_default("USER2_PASSWORD", "test123"), help="用户 id=2 的密码")
     parser.add_argument("--dataset", default=env_or_default("DOGFACENET_PATH", DEFAULT_DATASET_PATH), help="DogFaceNet 数据集路径")
     parser.add_argument("--num-folders", type=int, default=10, help="使用前 N 个文件夹（默认 10）")
     parser.add_argument("--required-user-id", type=int, default=2, metavar="ID",
