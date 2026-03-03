@@ -133,12 +133,11 @@
 import { ref, reactive } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { register } from '../../api/auth'
+import { get } from '../../utils/request'
 
 const userStore = useUserStore()
 const loading = ref(false)
 const locating = ref(false)
-
-const QQ_MAP_KEY = 'DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL'
 
 const form = reactive({
   username: '',
@@ -194,33 +193,31 @@ const autoLocate = () => {
   })
 }
 
-// 逆地理编码：经纬度 → 详细地址
-function reverseGeocode(lat: number, lng: number) {
-  uni.request({
-    url: `https://apis.map.qq.com/ws/geocoder/v1/?location=${lat},${lng}&key=${QQ_MAP_KEY}&output=json`,
-    success: (res: any) => {
-      locating.value = false
-      const data = res.data
-      if (data && data.status === 0 && data.result) {
-        const r = data.result
-        const addr = r.address || r.formatted_addresses?.recommend || ''
-        const detail = {
-          province: r.address_component?.province || '',
-          city: r.address_component?.city || '',
-          district: r.address_component?.district || ''
-        }
-        applyLocation(lat, lng, addr, detail)
-        uni.showToast({ title: '定位成功', icon: 'success' })
-      } else {
-        applyLocation(lat, lng, '')
-        uni.showToast({ title: '定位成功，地址解析失败', icon: 'none' })
+// 逆地理编码：经纬度 → 详细地址（通过后端代理 /api/v1/geocode/reverse）
+async function reverseGeocode(lat: number, lng: number) {
+  try {
+    const res: any = await get('/geocode/reverse', { lat, lng }, { showLoading: false })
+    locating.value = false
+
+    if (res.data) {
+      const r = res.data
+      const addr = r.address || r.formatted_addresses?.recommend || ''
+      const detail = {
+        province: r.address_component?.province || '',
+        city: r.address_component?.city || '',
+        district: r.address_component?.district || ''
       }
-    },
-    fail: () => {
-      locating.value = false
+      applyLocation(lat, lng, addr, detail)
+      uni.showToast({ title: '定位成功', icon: 'success' })
+    } else {
       applyLocation(lat, lng, '')
+      uni.showToast({ title: '定位成功，地址解析失败', icon: 'none' })
     }
-  })
+  } catch (e) {
+    locating.value = false
+    applyLocation(lat, lng, '')
+    uni.showToast({ title: '定位成功，地址解析失败', icon: 'none' })
+  }
 }
 
 // ========== 地图选点 ==========
