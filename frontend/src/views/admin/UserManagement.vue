@@ -53,6 +53,12 @@
         <el-table-column prop="username" label="用户名" width="150" />
         <el-table-column prop="email" label="邮箱" width="200" />
         <el-table-column prop="phone" label="手机号" width="150" />
+        <el-table-column prop="address" label="位置" min-width="180" show-overflow-tooltip>
+          <template #default="scope">
+            <span v-if="scope.row.address">{{ scope.row.address }}</span>
+            <span v-else style="color: #c0c4cc">未设置</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="roles" label="角色" width="150">
           <template #default="scope">
             <el-tag
@@ -158,6 +164,9 @@
         <el-form-item label="手机号" prop="phone">
           <el-input v-model="form.phone" placeholder="请输入手机号" />
         </el-form-item>
+        <el-form-item label="位置">
+          <el-input v-model="form.address" placeholder="请输入地址" clearable />
+        </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-radio-group v-model="form.status">
             <el-radio :label="1">正常</el-radio>
@@ -247,6 +256,9 @@ const form = reactive({
   password: '',
   email: '',
   phone: '',
+  address: '',
+  latitude: null as number | null,
+  longitude: null as number | null,
   status: 1,
   roleCode: 'USER'
 })
@@ -317,6 +329,9 @@ const handleEdit = (row: User) => {
   form.username = row.username
   form.email = row.email || ''
   form.phone = row.phone || ''
+  form.address = row.address || ''
+  form.latitude = row.latitude || null
+  form.longitude = row.longitude || null
   form.status = row.status
   form.password = ''
   dialogVisible.value = true
@@ -389,6 +404,9 @@ const handleSubmit = async () => {
           const updateData: UserUpdateRequest = {
             email: form.email,
             phone: form.phone,
+            address: form.address || undefined,
+            latitude: form.latitude || undefined,
+            longitude: form.longitude || undefined,
             status: form.status
           }
           if (form.password) {
@@ -407,6 +425,9 @@ const handleSubmit = async () => {
             password: form.password,
             email: form.email,
             phone: form.phone,
+            address: form.address || undefined,
+            latitude: form.latitude || undefined,
+            longitude: form.longitude || undefined,
             status: form.status,
             roleCode: form.roleCode
           }
@@ -451,6 +472,9 @@ const resetForm = () => {
   form.password = ''
   form.email = ''
   form.phone = ''
+  form.address = ''
+  form.latitude = null
+  form.longitude = null
   form.status = 1
   form.roleCode = 'USER'
   formRef.value?.clearValidate()

@@ -40,6 +40,9 @@ public class UserSelfController {
         resp.setUsername(user.getUsername());
         resp.setEmail(user.getEmail());
         resp.setPhone(user.getPhone());
+        resp.setLatitude(user.getLatitude());
+        resp.setLongitude(user.getLongitude());
+        resp.setAddress(user.getAddress());
         return Result.success("获取成功", resp);
     }
 
@@ -61,6 +64,15 @@ public class UserSelfController {
         if (request.getPhone() != null) {
             user.setPhone(request.getPhone());
         }
+        if (request.getLatitude() != null) {
+            user.setLatitude(request.getLatitude());
+        }
+        if (request.getLongitude() != null) {
+            user.setLongitude(request.getLongitude());
+        }
+        if (request.getAddress() != null) {
+            user.setAddress(request.getAddress());
+        }
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
         }
@@ -72,6 +84,9 @@ public class UserSelfController {
         resp.setUsername(user.getUsername());
         resp.setEmail(user.getEmail());
         resp.setPhone(user.getPhone());
+        resp.setLatitude(user.getLatitude());
+        resp.setLongitude(user.getLongitude());
+        resp.setAddress(user.getAddress());
         return Result.success("更新成功", resp);
     }
 

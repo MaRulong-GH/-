@@ -13,6 +13,9 @@ export const getUserInfo = () => {
 export const updateUserInfo = (data: {
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
 }) => {
   return put('/user/me', data)
 }

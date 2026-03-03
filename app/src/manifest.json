@@ -58,6 +58,13 @@
     "usingComponents": true
   },
   "h5": {
+    "sdkConfigs": {
+      "maps": {
+        "qqmap": {
+          "key": "DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL"
+        }
+      }
+    },
     "devServer": {
       "port": 5175,
       "proxy": {

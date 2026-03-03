@@ -17,5 +17,8 @@ public class RegisterRequest {
 
     private String email;
     private String phone;
+    private Double latitude;
+    private Double longitude;
+    private String address;
 }
 

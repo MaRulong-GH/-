@@ -6,7 +6,10 @@ import lombok.Data;
 public class UserUpdateRequest {
     private String email;
     private String phone;
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private Integer status;
-    private String password;  // 可选，如果提供则更新密码
+    private String password;
 }
 

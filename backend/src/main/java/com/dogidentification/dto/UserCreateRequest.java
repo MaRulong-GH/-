@@ -16,6 +16,9 @@ public class UserCreateRequest {
 
     private String email;
     private String phone;
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private Integer status = 1;
     private String roleCode = "USER";  // 默认角色
 }

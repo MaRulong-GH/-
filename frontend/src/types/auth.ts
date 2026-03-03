@@ -8,6 +8,9 @@ export interface RegisterRequest {
   password: string
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
 }
 
 export interface UserInfo {

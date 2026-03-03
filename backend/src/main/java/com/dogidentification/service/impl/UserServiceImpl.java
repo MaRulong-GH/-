@@ -79,6 +79,9 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setEmail(request.getEmail());
         user.setPhone(request.getPhone());
+        user.setLatitude(request.getLatitude());
+        user.setLongitude(request.getLongitude());
+        user.setAddress(request.getAddress());
         user.setStatus(request.getStatus() != null ? request.getStatus() : 1);
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
@@ -109,6 +112,15 @@ public class UserServiceImpl implements UserService {
         }
         if (StringUtils.hasText(request.getPhone())) {
             user.setPhone(request.getPhone());
+        }
+        if (request.getLatitude() != null) {
+            user.setLatitude(request.getLatitude());
+        }
+        if (request.getLongitude() != null) {
+            user.setLongitude(request.getLongitude());
+        }
+        if (request.getAddress() != null) {
+            user.setAddress(request.getAddress());
         }
         if (request.getStatus() != null) {
             user.setStatus(request.getStatus());
@@ -183,6 +195,9 @@ public class UserServiceImpl implements UserService {
         response.setUsername(user.getUsername());
         response.setEmail(user.getEmail());
         response.setPhone(user.getPhone());
+        response.setLatitude(user.getLatitude());
+        response.setLongitude(user.getLongitude());
+        response.setAddress(user.getAddress());
         response.setStatus(user.getStatus());
         response.setCreatedAt(user.getCreatedAt());
         response.setUpdatedAt(user.getUpdatedAt());

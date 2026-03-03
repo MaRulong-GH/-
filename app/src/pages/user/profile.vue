@@ -8,6 +8,7 @@
       <view class="user-info">
         <text class="user-name">{{ userStore.userInfo?.username }}</text>
         <text class="user-role">{{ roleText }}</text>
+        <text v-if="userAddress" class="user-location">📍 {{ userAddress }}</text>
       </view>
     </view>
 
@@ -35,6 +36,13 @@
         <text class="menu-text">寻找主人</text>
         <text class="menu-arrow">›</text>
       </view>
+      <view class="menu-item" @click="changeLocation">
+        <text class="menu-icon">📍</text>
+        <text class="menu-text">修改位置</text>
+        <text class="menu-value" v-if="userAddress">{{ userAddress }}</text>
+        <text class="menu-value" v-else>未设置</text>
+        <text class="menu-arrow">›</text>
+      </view>
     </view>
 
     <!-- 设置菜单 -->
@@ -59,13 +67,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
-import { getUserInfo } from '../../api/user'
+import { getUserInfo, updateUserInfo } from '../../api/user'
 import { logout as logoutApi } from '../../api/auth'
 
 const userStore = useUserStore()
+const userAddress = ref('')
 
 const avatarText = computed(() => {
   const name = userStore.userInfo?.username || ''
@@ -85,6 +94,7 @@ const fetchUserInfo = async () => {
     const res = await getUserInfo()
     if (res.data) {
       userStore.updateUserInfo(res.data)
+      userAddress.value = res.data.address || ''
     }
   } catch (error) {
     console.error('获取用户信息失败', error)
@@ -109,6 +119,30 @@ const goToAddDog = () => {
 // 跳转搜索
 const goToSearch = () => {
   uni.switchTab({ url: '/pages/search/search' })
+}
+
+// 修改位置
+const changeLocation = () => {
+  uni.chooseLocation({
+    success: async (res) => {
+      try {
+        await updateUserInfo({
+          latitude: res.latitude,
+          longitude: res.longitude,
+          address: res.address || res.name || ''
+        })
+        userAddress.value = res.address || res.name || ''
+        uni.showToast({ title: '位置更新成功', icon: 'success' })
+      } catch (error) {
+        uni.showToast({ title: '位置更新失败', icon: 'none' })
+      }
+    },
+    fail: (err) => {
+      if (err.errMsg && !err.errMsg.includes('cancel')) {
+        uni.showToast({ title: '获取位置失败', icon: 'none' })
+      }
+    }
+  })
 }
 
 // 关于我们
@@ -213,6 +247,13 @@ onMounted(() => {
 .user-role {
   font-size: 26rpx;
   color: rgba(255, 255, 255, 0.8);
+}
+
+.user-location {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.7);
+  display: block;
+  margin-top: 8rpx;
 }
 
 /* 未登录 */
