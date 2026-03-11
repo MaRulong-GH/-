@@ -60,6 +60,64 @@
         />
       </view>
 
+      <!-- 位置信息 -->
+      <view class="input-group">
+        <text class="input-label">位置信息</text>
+
+        <!-- 操作按钮 -->
+        <view class="location-actions">
+          <button
+            class="action-btn"
+            type="primary"
+            size="mini"
+            :loading="locating"
+            @click="autoLocate"
+          >📍 自动定位</button>
+          <button
+            class="action-btn"
+            type="default"
+            size="mini"
+            @click="openMapPicker"
+          >🗺️ 地图选点</button>
+        </view>
+
+        <!-- 位置详情卡片 -->
+        <view v-if="form.latitude != null && form.longitude != null" class="location-card">
+          <view class="loc-info-row">
+            <text class="loc-label">详细地址</text>
+            <text class="loc-value">{{ form.address || '未知地址' }}</text>
+          </view>
+          <view v-if="locationDetail.province" class="loc-info-row">
+            <text class="loc-label">省份</text>
+            <text class="loc-value">{{ locationDetail.province }}</text>
+          </view>
+          <view v-if="locationDetail.city" class="loc-info-row">
+            <text class="loc-label">城市</text>
+            <text class="loc-value">{{ locationDetail.city }}</text>
+          </view>
+          <view v-if="locationDetail.district" class="loc-info-row">
+            <text class="loc-label">区/县</text>
+            <text class="loc-value">{{ locationDetail.district }}</text>
+          </view>
+          <view class="loc-info-row">
+            <text class="loc-label">经度</text>
+            <text class="loc-value coords">{{ form.longitude.toFixed(6) }}</text>
+          </view>
+          <view class="loc-info-row">
+            <text class="loc-label">纬度</text>
+            <text class="loc-value coords">{{ form.latitude.toFixed(6) }}</text>
+          </view>
+          <view class="loc-clear-row" @click="clearLocation">
+            <text class="clear-text">清除位置</text>
+          </view>
+        </view>
+
+        <!-- 未定位提示 -->
+        <view v-else class="location-empty">
+          <text class="empty-text">暂未获取位置，请点击上方按钮定位或选点</text>
+        </view>
+      </view>
+
       <button class="btn-primary register-btn" @click="handleRegister" :loading="loading">
         注 册
       </button>
@@ -75,19 +133,131 @@
 import { ref, reactive } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { register } from '../../api/auth'
+import { get } from '../../utils/request'
 
 const userStore = useUserStore()
 const loading = ref(false)
+const locating = ref(false)
 
 const form = reactive({
   username: '',
   password: '',
   confirmPassword: '',
   email: '',
-  phone: ''
+  phone: '',
+  latitude: null as number | null,
+  longitude: null as number | null,
+  address: ''
 })
 
-// 验证表单
+const locationDetail = reactive({
+  province: '',
+  city: '',
+  district: ''
+})
+
+function applyLocation(lat: number, lng: number, address: string, detail?: {province?: string; city?: string; district?: string}) {
+  form.latitude = lat
+  form.longitude = lng
+  form.address = address || ''
+  locationDetail.province = detail?.province || ''
+  locationDetail.city = detail?.city || ''
+  locationDetail.district = detail?.district || ''
+}
+
+// ========== 自动定位 ==========
+const autoLocate = () => {
+  locating.value = true
+  uni.getLocation({
+    type: 'gcj02',
+    success: (pos) => {
+      reverseGeocode(pos.latitude, pos.longitude)
+    },
+    fail: () => {
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            reverseGeocode(pos.coords.latitude, pos.coords.longitude)
+          },
+          () => {
+            locating.value = false
+            uni.showToast({ title: '定位失败，请尝试地图选点', icon: 'none' })
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        )
+      } else {
+        locating.value = false
+        uni.showToast({ title: '定位不可用，请尝试地图选点', icon: 'none' })
+      }
+    }
+  })
+}
+
+// 逆地理编码：经纬度 → 详细地址（通过后端代理 /api/v1/geocode/reverse）
+async function reverseGeocode(lat: number, lng: number) {
+  try {
+    const res: any = await get('/geocode/reverse', { lat, lng }, { showLoading: false })
+    locating.value = false
+
+    if (res.data) {
+      const r = res.data
+      const addr = r.address || r.formatted_addresses?.recommend || ''
+      const detail = {
+        province: r.address_component?.province || '',
+        city: r.address_component?.city || '',
+        district: r.address_component?.district || ''
+      }
+      applyLocation(lat, lng, addr, detail)
+      uni.showToast({ title: '定位成功', icon: 'success' })
+    } else {
+      applyLocation(lat, lng, '')
+      uni.showToast({ title: '定位成功，地址解析失败', icon: 'none' })
+    }
+  } catch (e) {
+    locating.value = false
+    applyLocation(lat, lng, '')
+    uni.showToast({ title: '定位成功，地址解析失败', icon: 'none' })
+  }
+}
+
+// ========== 地图选点 ==========
+const openMapPicker = () => {
+  uni.chooseLocation({
+    success: (res: any) => {
+      const raw = res.data || res
+      let lat = raw.latitude ?? raw.lat
+      let lng = raw.longitude ?? raw.lng
+      if (lat != null && lng != null) {
+        lat = typeof lat === 'string' ? parseFloat(lat) : lat
+        lng = typeof lng === 'string' ? parseFloat(lng) : lng
+        const name = (raw.name || '').trim()
+        const addr = (raw.address || '').trim()
+        const fullAddr = name && addr ? `${name}（${addr}）` : (addr || name || '')
+        // 拿到经纬度后，再调逆地理编码获取省市区详情
+        reverseGeocode(lat, lng)
+        if (fullAddr) {
+          form.address = fullAddr
+        }
+      }
+    },
+    fail: (err: any) => {
+      if (err && err.errMsg && !err.errMsg.includes('cancel')) {
+        uni.showToast({ title: '选点失败', icon: 'none' })
+      }
+    }
+  })
+}
+
+const clearLocation = () => {
+  form.latitude = null
+  form.longitude = null
+  form.address = ''
+  locationDetail.province = ''
+  locationDetail.city = ''
+  locationDetail.district = ''
+}
+
+// ========== 表单验证与注册 ==========
 const validateForm = () => {
   if (!form.username.trim()) {
     uni.showToast({ title: '请输入用户名', icon: 'none' })
@@ -120,7 +290,6 @@ const validateForm = () => {
   return true
 }
 
-// 注册
 const handleRegister = async () => {
   if (!validateForm()) return
 
@@ -130,10 +299,12 @@ const handleRegister = async () => {
       username: form.username.trim(),
       password: form.password,
       email: form.email || undefined,
-      phone: form.phone || undefined
+      phone: form.phone || undefined,
+      latitude: form.latitude || undefined,
+      longitude: form.longitude || undefined,
+      address: form.address || undefined
     })
 
-    // 注册成功后自动登录
     if (res.data.token) {
       userStore.setLoginInfo(res.data.token, res.data.userInfo || {
         userId: res.data.userId,
@@ -141,9 +312,9 @@ const handleRegister = async () => {
         role: 'USER'
       })
     }
-    
+
     uni.showToast({ title: '注册成功', icon: 'success' })
-    
+
     setTimeout(() => {
       uni.switchTab({ url: '/pages/index/index' })
     }, 1500)
@@ -154,7 +325,6 @@ const handleRegister = async () => {
   }
 }
 
-// 跳转登录
 const goToLogin = () => {
   uni.navigateBack()
 }
@@ -165,6 +335,7 @@ const goToLogin = () => {
   min-height: 100vh;
   background: #f5f5f5;
   padding: 0 40rpx;
+  padding-bottom: 60rpx;
 }
 
 .register-header {
@@ -215,6 +386,77 @@ const goToLogin = () => {
   padding: 0 30rpx;
   font-size: 30rpx;
   box-sizing: border-box;
+}
+
+/* 操作按钮行 */
+.location-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.action-btn {
+  flex: 1;
+}
+
+/* 位置详情卡片 */
+.location-card {
+  background: #f8fafc;
+  border: 2rpx solid #e8ecf0;
+  border-radius: 16rpx;
+  padding: 24rpx;
+}
+
+.loc-info-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f0f2f5;
+}
+
+.loc-info-row:last-of-type {
+  border-bottom: none;
+}
+
+.loc-label {
+  font-size: 24rpx;
+  color: #909399;
+  width: 120rpx;
+  flex-shrink: 0;
+}
+
+.loc-value {
+  font-size: 26rpx;
+  color: #333333;
+  flex: 1;
+  word-break: break-all;
+}
+
+.loc-value.coords {
+  color: #409eff;
+  font-family: monospace;
+}
+
+.loc-clear-row {
+  text-align: right;
+  padding-top: 16rpx;
+  margin-top: 8rpx;
+}
+
+.clear-text {
+  font-size: 24rpx;
+  color: #f56c6c;
+}
+
+/* 未定位提示 */
+.location-empty {
+  padding: 32rpx 20rpx;
+  text-align: center;
+}
+
+.empty-text {
+  font-size: 24rpx;
+  color: #c0c4cc;
 }
 
 .register-btn {

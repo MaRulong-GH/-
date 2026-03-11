@@ -56,6 +56,43 @@
             clearable
           />
         </el-form-item>
+
+        <!-- 位置信息 -->
+        <el-form-item prop="address">
+          <div class="location-section">
+            <div class="location-header">
+              <el-icon><Location /></el-icon>
+              <span>位置信息</span>
+            </div>
+            <div class="location-input-row">
+              <el-input
+                v-model="form.address"
+                placeholder="点击右侧按钮获取当前位置"
+                prefix-icon="Location"
+                clearable
+                @clear="clearLocation"
+              />
+              <el-button
+                type="primary"
+                :icon="Aim"
+                :loading="locating"
+                @click="getCurrentLocation"
+                class="locate-btn"
+              >
+                定位
+              </el-button>
+            </div>
+            <div v-if="form.latitude && form.longitude" class="location-coords">
+              <el-tag type="info" size="small">
+                经度: {{ form.longitude.toFixed(6) }}
+              </el-tag>
+              <el-tag type="info" size="small">
+                纬度: {{ form.latitude.toFixed(6) }}
+              </el-tag>
+            </div>
+          </div>
+        </el-form-item>
+
         <el-form-item>
           <el-button
             type="primary"
@@ -90,21 +127,26 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { ArrowLeft, Location, Aim } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import type { FormInstance, FormRules } from 'element-plus'
+import request from '@/api/request'
 
 const router = useRouter()
 const userStore = useUserStore()
 const formRef = ref<FormInstance>()
 const loading = ref(false)
+const locating = ref(false)
 
 const form = reactive({
   username: '',
   password: '',
   confirmPassword: '',
   email: '',
-  phone: ''
+  phone: '',
+  latitude: null as number | null,
+  longitude: null as number | null,
+  address: ''
 })
 
 const validateConfirmPassword = (rule: any, value: any, callback: any) => {
@@ -136,9 +178,62 @@ const rules: FormRules = {
   ]
 }
 
+const getCurrentLocation = () => {
+  if (!navigator.geolocation) {
+    ElMessage.warning('您的浏览器不支持地理定位')
+    return
+  }
+
+  locating.value = true
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      form.latitude = position.coords.latitude
+      form.longitude = position.coords.longitude
+
+      try {
+        const res: any = await request.get('/geocode/reverse', {
+          params: { lat: position.coords.latitude, lng: position.coords.longitude }
+        })
+        if (res.data) {
+          const r = res.data
+          form.address = r.address || r.formatted_addresses?.recommend || ''
+        }
+      } catch {
+        // 逆地理编码失败，address 保持为空
+      }
+
+      ElMessage.success('定位成功')
+      locating.value = false
+    },
+    (error) => {
+      locating.value = false
+      switch (error.code) {
+        case error.PERMISSION_DENIED:
+          ElMessage.error('定位权限被拒绝，请在浏览器设置中允许定位')
+          break
+        case error.POSITION_UNAVAILABLE:
+          ElMessage.error('无法获取位置信息')
+          break
+        case error.TIMEOUT:
+          ElMessage.error('定位超时，请重试')
+          break
+        default:
+          ElMessage.error('定位失败，请重试')
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  )
+}
+
+const clearLocation = () => {
+  form.latitude = null
+  form.longitude = null
+  form.address = ''
+}
+
 const handleRegister = async () => {
   if (!formRef.value) return
-  
+
   await formRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true
@@ -147,11 +242,13 @@ const handleRegister = async () => {
           username: form.username,
           password: form.password,
           email: form.email || undefined,
-          phone: form.phone || undefined
+          phone: form.phone || undefined,
+          latitude: form.latitude || undefined,
+          longitude: form.longitude || undefined,
+          address: form.address || undefined
         })
         if (result.success) {
           ElMessage.success('注册成功，正在跳转...')
-          // 注册成功后跳转到用户主页
           setTimeout(() => {
             router.push('/user/home')
           }, 1000)
@@ -201,6 +298,39 @@ const handleRegister = async () => {
   font-size: 14px;
 }
 
+.location-section {
+  width: 100%;
+}
+
+.location-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #606266;
+  font-weight: 500;
+}
+
+.location-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.location-input-row .el-input {
+  flex: 1;
+}
+
+.locate-btn {
+  flex-shrink: 0;
+}
+
+.location-coords {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .login-link {
   text-align: center;
   width: 100%;
@@ -212,4 +342,3 @@ const handleRegister = async () => {
   margin-top: 20px;
 }
 </style>
-

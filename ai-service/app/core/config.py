@@ -43,7 +43,8 @@ class Settings(BaseSettings):
     ALLOWED_VIDEO_TYPES: list = ["video/mp4", "video/avi"]
     
     # Milvus配置
-    MILVUS_HOST: str = "192.168.188.128"
+    # MILVUS_HOST: str = "192.168.188.128"
+    MILVUS_HOST: str = "192.168.24.130"
     MILVUS_PORT: int = 19530
     MILVUS_COLLECTION: str = "dog_features"
     

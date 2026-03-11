@@ -13,6 +13,9 @@ export interface User {
   username: string
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
   status: number
   roles?: string[]
   createdAt?: string
@@ -24,6 +27,9 @@ export interface UserCreateRequest {
   password: string
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
   status?: number
   roleCode?: string
 }
@@ -31,6 +37,9 @@ export interface UserCreateRequest {
 export interface UserUpdateRequest {
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
   status?: number
   password?: string
 }

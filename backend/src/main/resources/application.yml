@@ -78,6 +78,13 @@ mybatis-plus:
       logic-delete-value: 1
       logic-not-delete-value: 0
 
+# 腾讯地图（逆地理编码代理用）
+# 必须使用「WebServiceAPI」类型的 Key，否则服务端请求会报 110 来源域名未授权
+# 控制台：https://lbs.qq.com/console/key.html 创建 Key 时选择「WebServiceAPI」并勾选「逆地理编码」
+tencent:
+  map:
+    key: DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL
+
 # JWT配置
 jwt:
   secret: dog_identification_secret_key_2024

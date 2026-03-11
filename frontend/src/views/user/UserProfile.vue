@@ -23,6 +23,18 @@
         <el-form-item label="手机号" prop="phone">
           <el-input v-model="form.phone" placeholder="请输入手机号" />
         </el-form-item>
+        <el-form-item label="位置">
+          <div class="location-row">
+            <el-input v-model="form.address" placeholder="点击定位按钮获取位置" clearable @clear="clearLocation" />
+            <el-button type="primary" :icon="Aim" :loading="locating" @click="getCurrentLocation">
+              定位
+            </el-button>
+          </div>
+          <div v-if="form.latitude && form.longitude" class="location-coords">
+            <el-tag type="info" size="small">经度: {{ form.longitude.toFixed(6) }}</el-tag>
+            <el-tag type="info" size="small">纬度: {{ form.latitude.toFixed(6) }}</el-tag>
+          </div>
+        </el-form-item>
         <el-form-item label="新密码" prop="password">
           <el-input
             v-model="form.password"
@@ -44,11 +56,14 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Aim } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { getMyProfile, updateMyProfile } from '@/api/me'
+import request from '@/api/request'
 
 const loading = ref(false)
 const submitting = ref(false)
+const locating = ref(false)
 const formRef = ref<FormInstance>()
 
 const form = reactive({
@@ -56,11 +71,66 @@ const form = reactive({
   username: '',
   email: '',
   phone: '',
+  latitude: null as number | null,
+  longitude: null as number | null,
+  address: '',
   password: ''
 })
 
 const rules: FormRules = {
   email: [{ type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }]
+}
+
+const getCurrentLocation = () => {
+  if (!navigator.geolocation) {
+    ElMessage.warning('您的浏览器不支持地理定位')
+    return
+  }
+  locating.value = true
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      form.latitude = position.coords.latitude
+      form.longitude = position.coords.longitude
+
+      try {
+        const res: any = await request.get('/geocode/reverse', {
+          params: { lat: position.coords.latitude, lng: position.coords.longitude }
+        })
+        if (res.data) {
+          const r = res.data
+          form.address = r.address || r.formatted_addresses?.recommend || ''
+        }
+      } catch {
+        // 逆地理编码失败，address 保持不变
+      }
+
+      ElMessage.success('定位成功')
+      locating.value = false
+    },
+    (error) => {
+      locating.value = false
+      switch (error.code) {
+        case error.PERMISSION_DENIED:
+          ElMessage.error('定位权限被拒绝，请在浏览器设置中允许定位')
+          break
+        case error.POSITION_UNAVAILABLE:
+          ElMessage.error('无法获取位置信息')
+          break
+        case error.TIMEOUT:
+          ElMessage.error('定位超时，请重试')
+          break
+        default:
+          ElMessage.error('定位失败')
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  )
+}
+
+const clearLocation = () => {
+  form.latitude = null
+  form.longitude = null
+  form.address = ''
 }
 
 const loadProfile = async () => {
@@ -72,6 +142,9 @@ const loadProfile = async () => {
       form.username = res.data.username
       form.email = res.data.email || ''
       form.phone = res.data.phone || ''
+      form.latitude = res.data.latitude || null
+      form.longitude = res.data.longitude || null
+      form.address = res.data.address || ''
       form.password = ''
     }
   } catch (e: any) {
@@ -89,7 +162,10 @@ const handleSubmit = async () => {
     try {
       const payload: any = {
         email: form.email,
-        phone: form.phone
+        phone: form.phone,
+        latitude: form.latitude,
+        longitude: form.longitude,
+        address: form.address
       }
       if (form.password) payload.password = form.password
       const res = await updateMyProfile(payload)
@@ -121,6 +197,22 @@ onMounted(loadProfile)
   font-weight: 500;
 }
 
+.location-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.location-row .el-input {
+  flex: 1;
+}
+
+.location-coords {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .actions {
   margin-top: 10px;
   display: flex;
@@ -128,4 +220,3 @@ onMounted(loadProfile)
   gap: 10px;
 }
 </style>
-

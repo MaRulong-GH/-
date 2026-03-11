@@ -5,11 +5,17 @@ export interface MyProfile {
   username: string
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
 }
 
 export interface UpdateMyProfileRequest {
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
   password?: string
 }
 

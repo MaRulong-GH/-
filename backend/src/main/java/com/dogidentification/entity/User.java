@@ -17,6 +17,9 @@ public class User {
     private String password;
     private String email;
     private String phone;
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private Integer status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -14,6 +14,9 @@ export const register = (data: {
   password: string
   email?: string
   phone?: string
+  latitude?: number
+  longitude?: number
+  address?: string
 }) => {
   return post('/auth/register', data)
 }
