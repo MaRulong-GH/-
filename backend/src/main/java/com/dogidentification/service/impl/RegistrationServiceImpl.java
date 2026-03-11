@@ -193,6 +193,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         
         dog.setDescription(request.getDescription());
+        dog.setLatitude(request.getLatitude());
+        dog.setLongitude(request.getLongitude());
+        dog.setAddress(request.getAddress());
         dog.setStatus("ACTIVE");
         dog.setCreatedAt(LocalDateTime.now());
         dog.setUpdatedAt(LocalDateTime.now());

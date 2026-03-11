@@ -14,6 +14,9 @@ public class DogRegistrationRequest {
     private String description;
     
     // 注册信息
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private String registrationType;  // IMAGE, VIDEO, MULTI_IMAGE
     private String vectorType;  // FRONT(正面照), SIDE(侧面照), NOSE(鼻纹照)
     private MultipartFile file;  // 图片或视频文件

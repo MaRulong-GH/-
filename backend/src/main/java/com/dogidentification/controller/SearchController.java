@@ -152,6 +152,7 @@ public class SearchController {
                 item.setDogName(dog.getName());
                 item.setBreed(dog.getBreed());
                 item.setColor(dog.getColor());
+                item.setDogAddress(dog.getAddress());
                 item.setStatus(dog.getStatus());
                 if (registration != null) {
                     // 转换为完整URL
@@ -164,6 +165,7 @@ public class SearchController {
                     item.setOwnerName(owner.getUsername());
                     item.setOwnerPhone(owner.getPhone());
                     item.setOwnerEmail(owner.getEmail());
+                    item.setOwnerAddress(owner.getAddress());
                 }
 
                 finalResults.add(item);

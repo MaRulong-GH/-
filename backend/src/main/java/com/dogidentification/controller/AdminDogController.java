@@ -105,6 +105,9 @@ public class AdminDogController {
             dto.setColor(dog.getColor());
             dto.setGender(dog.getGender());
             dto.setBirthDate(dog.getBirthDate());
+            dto.setLatitude(dog.getLatitude());
+            dto.setLongitude(dog.getLongitude());
+            dto.setAddress(dog.getAddress());
             dto.setStatus(dog.getStatus());
             dto.setCreatedAt(dog.getCreatedAt());
             dto.setUpdatedAt(dog.getUpdatedAt());

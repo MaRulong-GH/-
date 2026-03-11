@@ -58,6 +58,9 @@ public class UserDogController {
             item.setGender(d.getGender());
             item.setBirthDate(d.getBirthDate());
             item.setDescription(d.getDescription());
+            item.setLatitude(d.getLatitude());
+            item.setLongitude(d.getLongitude());
+            item.setAddress(d.getAddress());
             item.setStatus(d.getStatus());
             item.setCreatedAt(d.getCreatedAt());
             item.setUpdatedAt(d.getUpdatedAt());

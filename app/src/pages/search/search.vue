@@ -80,11 +80,15 @@
                     {{ statusText(item.status) }}
                   </text>
                 </view>
+                <view class="info-item full-width" v-if="item.dogAddress">
+                  <text class="info-label">犬只地址</text>
+                  <text class="info-value">{{ item.dogAddress }}</text>
+                </view>
               </view>
             </view>
             
             <!-- 主人信息 -->
-            <view class="info-section" v-if="item.ownerName || item.ownerPhone || item.ownerEmail">
+            <view class="info-section" v-if="item.ownerName || item.ownerPhone || item.ownerEmail || item.ownerAddress">
               <view class="section-title">主人信息</view>
               <view class="info-grid">
                 <view class="info-item" v-if="item.ownerName">
@@ -98,6 +102,10 @@
                 <view class="info-item full-width" v-if="item.ownerEmail">
                   <text class="info-label">邮箱</text>
                   <text class="info-value">{{ item.ownerEmail }}</text>
+                </view>
+                <view class="info-item full-width" v-if="item.ownerAddress">
+                  <text class="info-label">主人地址</text>
+                  <text class="info-value">{{ item.ownerAddress }}</text>
                 </view>
               </view>
             </view>
@@ -129,10 +137,12 @@ interface SearchResult {
   status?: string
   dogImagePath?: string
   similarity: number
+  dogAddress?: string
   ownerId?: number
   ownerName?: string
   ownerPhone?: string
   ownerEmail?: string
+  ownerAddress?: string
 }
 
 const selectedImage = ref('')

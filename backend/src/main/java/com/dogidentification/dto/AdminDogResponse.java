@@ -17,6 +17,9 @@ public class AdminDogResponse {
     private String color;
     private String gender;
     private LocalDate birthDate;
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private String status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

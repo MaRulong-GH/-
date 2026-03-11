@@ -132,6 +132,9 @@ interface DogForm {
   gender: string
   birthDate: string
   description: string
+  latitude?: number | null
+  longitude?: number | null
+  address?: string
 }
 
 const dogForm = reactive<DogForm>({

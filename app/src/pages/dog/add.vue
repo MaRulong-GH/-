@@ -82,6 +82,27 @@
           :maxlength="500"
         />
       </view>
+
+      <!-- 位置信息 -->
+      <view class="input-group">
+        <text class="input-label">位置信息（选填）</text>
+        <view class="location-row">
+          <button class="locate-btn" @click="getCurrentLocation" :loading="locating">
+            📍 自动定位
+          </button>
+          <button class="locate-btn secondary" @click="openMapPicker">
+            🗺️ 地图选点
+          </button>
+        </view>
+        <view class="location-info" v-if="form.address || (form.latitude && form.longitude)">
+          <text class="location-address">{{ form.address || '未解析到详细地址' }}</text>
+          <text class="location-coord">经度：{{ form.longitude }}</text>
+          <text class="location-coord">纬度：{{ form.latitude }}</text>
+        </view>
+        <view class="location-placeholder" v-else>
+          <text class="location-hint">未设置位置信息，可点击“自动定位”获取</text>
+        </view>
+      </view>
     </view>
 
     <button class="btn-primary submit-btn" @click="handleSubmit">
@@ -91,7 +112,10 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
+import { get } from '../../utils/request'
+
+const locating = ref(false)
 
 const form = reactive({
   name: '',
@@ -99,12 +123,81 @@ const form = reactive({
   color: '',
   gender: 'UNKNOWN',
   birthDate: '',
-  description: ''
+  description: '',
+  latitude: null as number | null,
+  longitude: null as number | null,
+  address: ''
 })
 
 // 日期选择
 const onDateChange = (e: any) => {
   form.birthDate = e.detail.value
+}
+
+// 自动定位（与用户注册一致：先取经纬度，再走后端 /geocode/reverse 解析详细地址）
+const getCurrentLocation = () => {
+  locating.value = true
+  uni.getLocation({
+    type: 'gcj02',
+    success: (pos) => {
+      reverseGeocode(pos.latitude, pos.longitude)
+    },
+    fail: () => {
+      locating.value = false
+      uni.showToast({ title: '定位失败，请检查定位权限', icon: 'none' })
+    }
+  })
+}
+
+const reverseGeocode = async (lat: number, lng: number) => {
+  try {
+    const res: any = await get('/geocode/reverse', { lat, lng }, { showLoading: false })
+    locating.value = false
+    form.latitude = lat
+    form.longitude = lng
+
+    if (res.data) {
+      const r = res.data
+      form.address = r.address || r.formatted_addresses?.recommend || ''
+    } else {
+      form.address = ''
+    }
+    uni.showToast({ title: '定位成功', icon: 'success' })
+  } catch (e) {
+    locating.value = false
+    form.latitude = lat
+    form.longitude = lng
+    form.address = ''
+    uni.showToast({ title: '定位成功，地址解析失败', icon: 'none' })
+  }
+}
+
+// 地图选点（与注册页一致）- 用户手动在地图上选择位置
+const openMapPicker = () => {
+  uni.chooseLocation({
+    success: (res: any) => {
+      const raw = res.data || res
+      let lat = raw.latitude ?? raw.lat
+      let lng = raw.longitude ?? raw.lng
+      if (lat != null && lng != null) {
+        lat = typeof lat === 'string' ? parseFloat(lat) : lat
+        lng = typeof lng === 'string' ? parseFloat(lng) : lng
+        const name = (raw.name || '').trim()
+        const addr = (raw.address || '').trim()
+        const fullAddr = name && addr ? `${name}（${addr}）` : (addr || name || '')
+        // 拿到经纬度后，再调逆地理编码获取更精确的行政区详情
+        reverseGeocode(lat, lng)
+        if (fullAddr) {
+          form.address = fullAddr
+        }
+      }
+    },
+    fail: (err: any) => {
+      if (err && err.errMsg && !err.errMsg.includes('cancel')) {
+        uni.showToast({ title: '选点失败', icon: 'none' })
+      }
+    }
+  })
 }
 
 // 下一步：跳转到注册页面，携带表单数据
@@ -121,7 +214,10 @@ const handleSubmit = () => {
     color: form.color || '',
     gender: form.gender,
     birthDate: form.birthDate || '',
-    description: form.description || ''
+    description: form.description || '',
+    latitude: form.latitude,
+    longitude: form.longitude,
+    address: form.address
   }))
 
   uni.navigateTo({ 
@@ -237,5 +333,52 @@ const handleSubmit = () => {
   line-height: 96rpx;
   font-size: 34rpx;
   font-weight: 600;
+}
+
+.location-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.locate-btn {
+  padding: 0 30rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  border-radius: 36rpx;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: #ffffff;
+  font-size: 26rpx;
+}
+
+.locate-btn.secondary {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.location-info {
+  margin-top: 16rpx;
+}
+
+.location-address {
+  display: block;
+  font-size: 26rpx;
+  color: #333333;
+  margin-bottom: 4rpx;
+}
+
+.location-coord {
+  display: block;
+  font-size: 24rpx;
+  color: #6b7280;
+}
+
+.location-placeholder {
+  margin-top: 12rpx;
+}
+
+.location-hint {
+  font-size: 24rpx;
+  color: #9ca3af;
 }
 </style>

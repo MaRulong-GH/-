@@ -14,6 +14,9 @@ public class MyDogResponse {
     private String gender;
     private LocalDate birthDate;
     private String description;
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private String status;
     private String imagePath;
     private LocalDateTime createdAt;

@@ -21,6 +21,9 @@ public class Dog {
     private String gender;
     private LocalDate birthDate;
     private String description;
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private String status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

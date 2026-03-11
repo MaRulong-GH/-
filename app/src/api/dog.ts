@@ -80,6 +80,9 @@ export const registerWithMultiImage = async (data: {
   gender?: string
   birthDate?: string
   description?: string
+  latitude?: number | null
+  longitude?: number | null
+  address?: string
 }, images: Array<{ filePath: string; vectorType: 'FRONT' | 'SIDE' | 'NOSE' }>) => {
   // 手动控制 loading，避免多次显示
   uni.showLoading({ title: '正在上传照片...', mask: true })
@@ -109,6 +112,9 @@ export const registerWithMultiImage = async (data: {
           gender: data.gender || '',
           birthDate: data.birthDate || '',
           description: data.description || '',
+          latitude: data.latitude ?? '',
+          longitude: data.longitude ?? '',
+          address: data.address || '',
           vectorType: vectorType
         },
         showLoading: false

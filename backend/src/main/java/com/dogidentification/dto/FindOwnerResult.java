@@ -15,10 +15,12 @@ public class FindOwnerResult {
     private String status;
     private String dogImagePath;
     private Double similarity;
+    private String dogAddress;
 
     private Long ownerId;
     private String ownerName;
     private String ownerPhone;
     private String ownerEmail;
+    private String ownerAddress;
 }
 
