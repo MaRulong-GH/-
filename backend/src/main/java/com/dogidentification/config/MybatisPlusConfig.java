@@ -4,8 +4,6 @@ import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -26,14 +24,18 @@ public class MybatisPlusConfig {
         return interceptor;
     }
 
+    /**
+     * 自定义 SqlSessionFactory，并显式注入 MyBatis-Plus 插件（包含分页插件）
+     */
     @Bean
-    @ConditionalOnMissingBean
-    public SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception{
+    public MybatisSqlSessionFactoryBean sqlSessionFactory(DataSource dataSource, MybatisPlusInterceptor interceptor) {
         MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(dataSource);
-        //解决TypeAliasesPackage扫描不到的问题
+        // 实体别名包
         factory.setTypeAliasesPackage("com.dogidentification.entity");
-        return factory.getObject();
+        // 关键：挂载 MyBatis-Plus 拦截器（分页等）
+        factory.setPlugins(interceptor);
+        return factory;
     }
 }
 

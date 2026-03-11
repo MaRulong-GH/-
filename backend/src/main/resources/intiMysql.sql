@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS registrations (
                                              id BIGINT PRIMARY KEY AUTO_INCREMENT,
                                              dog_id BIGINT NOT NULL COMMENT '犬只ID',
                                              registration_type ENUM('IMAGE', 'VIDEO', 'MULTI_IMAGE') NOT NULL COMMENT '注册类型',
-                                             vector_type ENUM('NOSE', 'BODY') DEFAULT 'BODY' COMMENT '向量类型: NOSE-鼻纹/正面照, BODY-全身照',
+                                             vector_type ENUM('NOSE', 'BODY', 'FRONT', 'SIDE') DEFAULT 'FRONT' COMMENT '向量类型: FRONT-正面照, SIDE-侧面照, NOSE-鼻纹照, BODY-全身照(历史)',
                                              file_path VARCHAR(500) COMMENT '文件路径',
                                              file_type VARCHAR(64) COMMENT '文件类型(MIME)',
                                              file_size BIGINT COMMENT '文件大小(字节)',

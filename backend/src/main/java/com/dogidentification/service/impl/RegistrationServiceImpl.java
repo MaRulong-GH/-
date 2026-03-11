@@ -76,9 +76,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             Registration registration = new Registration();
             registration.setDogId(dog.getId());
             registration.setRegistrationType("IMAGE");
-            // 设置向量类型：NOSE(鼻纹/正面照) 或 BODY(全身照)
+            // 设置向量类型：FRONT(正面照), SIDE(侧面照), NOSE(鼻纹照)
             String vectorType = request.getVectorType();
-            registration.setVectorType(vectorType != null ? vectorType : "BODY");
+            registration.setVectorType(vectorType != null ? vectorType : "FRONT");
             registration.setFilePath(filePath);
             // DB file_type 为 VARCHAR(20)，只存 MIME 子类型或截断
             registration.setFileType(truncateFileType(file.getContentType(), 20));

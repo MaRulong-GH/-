@@ -1,6 +1,7 @@
 package com.dogidentification.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dogidentification.common.Result;
 import com.dogidentification.dto.MyDogResponse;
 import com.dogidentification.entity.Dog;
@@ -31,20 +32,24 @@ public class UserDogController {
     private final UserMapper userMapper;
     private final FileUrlService fileUrlService;
 
-    @Operation(summary = "获取我的犬只列表")
+    @Operation(summary = "获取我的犬只列表（分页）")
     @GetMapping
-    public Result<List<MyDogResponse>> listMyDogs() {
+    public Result<Page<MyDogResponse>> listMyDogs(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size
+    ) {
         Long userId = getCurrentUserId();
         if (userId == null) {
             return Result.error(401, "未登录");
         }
 
-        List<Dog> dogs = dogMapper.selectList(new LambdaQueryWrapper<Dog>()
+        Page<Dog> dogPage = new Page<>(page, size);
+        Page<Dog> resultPage = dogMapper.selectPage(dogPage, new LambdaQueryWrapper<Dog>()
                 .eq(Dog::getUserId, userId)
                 .orderByDesc(Dog::getCreatedAt));
 
         List<MyDogResponse> resp = new ArrayList<>();
-        for (Dog d : dogs) {
+        for (Dog d : resultPage.getRecords()) {
             MyDogResponse item = new MyDogResponse();
             item.setId(d.getId());
             item.setName(d.getName());
@@ -65,7 +70,9 @@ public class UserDogController {
 
             resp.add(item);
         }
-        return Result.success("获取成功", resp);
+        Page<MyDogResponse> respPage = new Page<>(resultPage.getCurrent(), resultPage.getSize(), resultPage.getTotal());
+        respPage.setRecords(resp);
+        return Result.success(respPage);
     }
 
     @Operation(summary = "删除我的犬只")

@@ -6,7 +6,7 @@
       </template>
     </el-page-header>
 
-    <el-card style="margin-top: 20px">
+<el-card style="margin-top: 20px">
       <template #header>
         <div class="header">
           <h3>犬只列表</h3>
@@ -41,17 +41,36 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="pagination" v-if="dogs.length">
+        <el-pagination
+          v-model:current-page="pagination.current"
+          v-model:page-size="pagination.size"
+          :total="pagination.total"
+          :page-sizes="[5, 10, 20]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handlePageChange"
+          @size-change="handleSizeChange"
+        />
+      </div>
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getMyDogs, deleteMyDog, type MyDog } from '@/api/dog'
+import type { PageResult } from '@/api/user'
 
 const dogs = ref<MyDog[]>([])
 const loading = ref(false)
+
+const pagination = reactive({
+  current: 1,
+  size: 10,
+  total: 0
+})
 
 onMounted(() => {
   loadDogs()
@@ -60,9 +79,16 @@ onMounted(() => {
 const loadDogs = async () => {
   loading.value = true
   try {
-    const res = await getMyDogs()
+    const res = await getMyDogs({
+      page: pagination.current,
+      size: pagination.size
+    })
     if (res.code === 200 && res.data) {
-      dogs.value = res.data
+      const data = res.data as PageResult<MyDog>
+      dogs.value = data.records
+      pagination.total = data.total
+      pagination.current = data.current
+      pagination.size = data.size
     }
   } catch (e: any) {
     ElMessage.error(e.message || '加载犬只列表失败')
@@ -91,6 +117,17 @@ const handleDelete = async (dogId: number) => {
 const buildImageUrl = (path?: string) => {
   if (!path) return ''
   return `${path}`
+}
+
+const handlePageChange = (page: number) => {
+  pagination.current = page
+  loadDogs()
+}
+
+const handleSizeChange = (size: number) => {
+  pagination.size = size
+  pagination.current = 1
+  loadDogs()
 }
 </script>
 
@@ -129,6 +166,11 @@ const buildImageUrl = (path?: string) => {
   align-items: center;
   justify-content: center;
   color: #c0c4cc;
+}
+
+.pagination {
+  margin-top: 16px;
+  text-align: right;
 }
 </style>
 

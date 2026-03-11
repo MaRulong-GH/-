@@ -23,7 +23,7 @@
             <el-menu-item index="/admin/dashboard/users">
               <span>👥 用户管理</span>
             </el-menu-item>
-            <el-menu-item index="/admin/dogs">
+            <el-menu-item index="/admin/dashboard/dogs">
               <span>🐕 犬只管理</span>
             </el-menu-item>
             <el-menu-item index="/admin/statistics">
