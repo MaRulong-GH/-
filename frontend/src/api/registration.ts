@@ -41,9 +41,33 @@ export const registerDogWithVideo = (data: FormData) => {
   })
 }
 
-// 注册犬只（多图）
-export const registerDogWithMultiImages = (data: FormData) => {
-  return request.post<RegistrationResponse>('/registration/dog/multi-image', data, {
+// 注册犬只（多图）：一只狗多张照片，vectorTypes 与 files 顺序对应
+export const registerDogWithMultiImages = (params: {
+  name: string
+  breed?: string
+  color?: string
+  gender?: string
+  birthDate?: string
+  description?: string
+  latitude?: number | null
+  longitude?: number | null
+  address?: string
+  files: File[]
+  vectorTypes: string[]  // 'FRONT' | 'SIDE' | 'NOSE'
+}) => {
+  const formData = new FormData()
+  formData.append('name', params.name)
+  formData.append('breed', params.breed ?? '')
+  formData.append('color', params.color ?? '')
+  formData.append('gender', params.gender ?? 'UNKNOWN')
+  formData.append('birthDate', params.birthDate ?? '')
+  formData.append('description', params.description ?? '')
+  if (params.latitude != null) formData.append('latitude', String(params.latitude))
+  if (params.longitude != null) formData.append('longitude', String(params.longitude))
+  if (params.address) formData.append('address', params.address)
+  params.files.forEach((f) => formData.append('files', f))
+  params.vectorTypes.forEach((v) => formData.append('vectorTypes', v))
+  return request.post<RegistrationResponse>('/registration/dog/multi-image', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     }

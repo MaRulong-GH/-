@@ -358,9 +358,6 @@ onReachBottom(() => {
   justify-content: center;
 }
 
-.info-section {
-  /* 单个信息区块 */
-}
 
 .section-title {
   font-size: 26rpx;
