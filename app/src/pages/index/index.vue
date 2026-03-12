@@ -125,39 +125,49 @@
         </view>
       </view>
 
-      <!-- 使用指南 -->
-      <view class="guide-section">
-        <text class="section-title">使用指南</text>
-        <view class="guide-list">
-          <view class="guide-item">
-            <view class="guide-step">
-              <text class="step-num">1</text>
+      <!-- 数据概括（风格与快捷功能一致） -->
+      <view class="summary-wrapper">
+        <text class="section-title">数据概括</text>
+        <view class="summary-grid">
+          <view class="summary-card users">
+            <view class="summary-icon">
+              <text class="icon-text">👥</text>
             </view>
-            <view class="guide-content">
-              <text class="guide-item-title">注册账号</text>
-              <text class="guide-item-desc">创建个人账户，保护您的宠物信息</text>
-            </view>
-          </view>
-          <view class="guide-item">
-            <view class="guide-step">
-              <text class="step-num">2</text>
-            </view>
-            <view class="guide-content">
-              <text class="guide-item-title">添加宠物</text>
-              <text class="guide-item-desc">上传宠物照片或视频，完成特征录入</text>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalUsers ?? '--' }}</text>
+              <text class="summary-label">总用户数</text>
             </view>
           </view>
-          <view class="guide-item">
-            <view class="guide-step">
-              <text class="step-num">3</text>
+          <view class="summary-card dogs">
+            <view class="summary-icon">
+              <text class="icon-text">🐕</text>
             </view>
-            <view class="guide-content">
-              <text class="guide-item-title">智能识别</text>
-              <text class="guide-item-desc">发现走失宠物时，拍照即可查找主人</text>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalDogs ?? '--' }}</text>
+              <text class="summary-label">注册犬只</text>
+            </view>
+          </view>
+          <view class="summary-card search">
+            <view class="summary-icon">
+              <text class="icon-text">🔍</text>
+            </view>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalSearchRecords ?? '--' }}</text>
+              <text class="summary-label">累计搜索次数</text>
+            </view>
+          </view>
+          <view class="summary-card success">
+            <view class="summary-icon">
+              <text class="icon-text">✅</text>
+            </view>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalMatchCount ?? '--' }}</text>
+              <text class="summary-label">成功匹配次数</text>
             </view>
           </view>
         </view>
       </view>
+
     </view>
   </view>
 </template>
@@ -166,9 +176,11 @@
 import { ref, onMounted } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { getLatestSearchRecords, type SearchRecordItem } from '../../api/search'
+import { getStatisticsOverview, type StatisticsOverview } from '../../api/statistics'
 
 const userStore = useUserStore()
 const searchRecords = ref<SearchRecordItem[]>([])
+const overview = ref<StatisticsOverview>()
 
 const fetchRecords = async () => {
   try {
@@ -176,6 +188,15 @@ const fetchRecords = async () => {
     searchRecords.value = res.data || []
   } catch {
     searchRecords.value = []
+  }
+}
+
+const fetchOverview = async () => {
+  try {
+    const res = await getStatisticsOverview()
+    overview.value = res.data
+  } catch {
+    overview.value = undefined
   }
 }
 
@@ -239,6 +260,7 @@ const goToProfile = () => {
 
 onMounted(() => {
   fetchRecords()
+  fetchOverview()
 })
 </script>
 
@@ -279,6 +301,75 @@ onMounted(() => {
   padding: 0 24rpx 40rpx;
   position: relative;
   z-index: 1;
+}
+
+/* 数据概括（与快捷功能风格一致） */
+.summary-wrapper {
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 28rpx;
+  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
+}
+
+.summary-wrapper .section-title {
+  margin-bottom: 24rpx;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20rpx;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx 20rpx;
+  background: #f8fafc;
+  border-radius: 16rpx;
+}
+
+.summary-icon {
+  width: 80rpx;
+  height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20rpx;
+}
+
+.summary-card.users .summary-icon {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+}
+
+.summary-card.dogs .summary-icon {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+}
+
+.summary-card.search .summary-icon {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+}
+
+.summary-card.success .summary-icon {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+}
+
+.summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.summary-value {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.summary-label {
+  font-size: 22rpx;
+  color: #9ca3af;
 }
 
 /* 通用 Section */

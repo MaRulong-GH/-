@@ -42,6 +42,7 @@ public class SecurityConfig {
                 .requestMatchers("/registration/**").permitAll()
                 .requestMatchers("/search/**").permitAll()
                 .requestMatchers("/geocode/**").permitAll()
+                .requestMatchers("/statistics/**").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
