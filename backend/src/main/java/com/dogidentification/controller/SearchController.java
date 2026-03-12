@@ -99,9 +99,6 @@ public class SearchController {
 
             List<Map<String, Object>> results =
                     (List<Map<String, Object>>) data.getOrDefault("results", Collections.emptyList());
-            if (results.isEmpty()) {
-                return Result.success("未找到匹配的犬只", Collections.emptyMap());
-            }
 
             // 3. 解析搜索结果，收集 registrationId 和 dogId
             List<Long> registrationIds = results.stream()
@@ -176,23 +173,22 @@ public class SearchController {
                 finalResults.add(item);
             }
 
-            // 按相似度降序
-//            finalResults.sort(Comparator.comparing(FindOwnerResult::getSimilarity).reversed());
-            //过滤相似的大于0.9的，前5个
+            // 6. 结果过滤与排序：相似度 > 0.5 的前 5 条
             finalResults = finalResults.stream()
-                    .filter(result -> result.getSimilarity() > 0.5)  // 过滤相似度大于 0.9 的结果
-                    .sorted(Comparator.comparing(FindOwnerResult::getSimilarity).reversed())  // 按相似度降序排序
-                    .limit(5)  // 只保留前 5 个结果
-                    .collect(Collectors.toList());  // 收集为新的列表
+                    .filter(result -> result.getSimilarity() > 0.5)
+                    .sorted(Comparator.comparing(FindOwnerResult::getSimilarity).reversed())
+                    .limit(5)
+                    .collect(Collectors.toList());
 
-            // 6. 保存搜索记录（异步）
+            // 7. 保存搜索记录（异步）——包括未匹配的情况
             saveSearchRecord(file, finalResults);
 
             Map<String, Object> respData = new HashMap<>();
             respData.put("results", finalResults);
             respData.put("count", finalResults.size());
 
-            return Result.success("搜索成功", respData);
+            String msg = finalResults.isEmpty() ? "未找到匹配的犬只" : "搜索成功";
+            return Result.success(msg, respData);
         } catch (Exception e) {
             log.error("寻找主人搜索失败", e);
             saveFailedSearchRecord(file);
