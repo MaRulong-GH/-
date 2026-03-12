@@ -4,12 +4,15 @@ import com.dogidentification.common.Result;
 import com.dogidentification.dto.FindOwnerResult;
 import com.dogidentification.entity.Dog;
 import com.dogidentification.entity.Registration;
+import com.dogidentification.entity.SearchRecord;
 import com.dogidentification.entity.User;
 import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.mapper.UserMapper;
 import com.dogidentification.service.AiService;
 import com.dogidentification.service.FileUrlService;
+import com.dogidentification.service.MinioService;
+import com.dogidentification.service.SearchRecordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +43,8 @@ public class SearchController {
     private final RegistrationMapper registrationMapper;
     private final UserMapper userMapper;
     private final FileUrlService fileUrlService;
+    private final MinioService minioService;
+    private final SearchRecordService searchRecordService;
 
     @Value("${ai.service.url}")
     private String aiServiceUrl;
@@ -180,6 +185,9 @@ public class SearchController {
                     .limit(5)  // 只保留前 5 个结果
                     .collect(Collectors.toList());  // 收集为新的列表
 
+            // 6. 保存搜索记录（异步）
+            saveSearchRecord(file, finalResults);
+
             Map<String, Object> respData = new HashMap<>();
             respData.put("results", finalResults);
             respData.put("count", finalResults.size());
@@ -187,8 +195,59 @@ public class SearchController {
             return Result.success("搜索成功", respData);
         } catch (Exception e) {
             log.error("寻找主人搜索失败", e);
+            saveFailedSearchRecord(file);
             return Result.error(500, "搜索失败: " + e.getMessage());
         }
+    }
+
+    private void saveSearchRecord(MultipartFile file, List<FindOwnerResult> results) {
+        try {
+            SearchRecord record = new SearchRecord();
+
+            String imagePath = minioService.isEnabled()
+                    ? minioService.uploadFile(file, "search/" + UUID.randomUUID() + getExtension(file))
+                    : null;
+            record.setSearchImagePath(imagePath);
+            record.setSearchType("IMAGE");
+
+            if (results.isEmpty()) {
+                record.setResultCount(0);
+                record.setStatus("NO_MATCH");
+            } else {
+                record.setResultCount(results.size());
+                record.setStatus("SUCCESS");
+                FindOwnerResult top = results.get(0);
+                record.setTopSimilarity(top.getSimilarity());
+                record.setMatchedDogId(top.getDogId());
+                record.setMatchedDogName(top.getDogName());
+                record.setMatchedDogImage(top.getDogImagePath());
+                record.setMatchedOwnerName(top.getOwnerName());
+            }
+
+            searchRecordService.saveRecord(record);
+        } catch (Exception e) {
+            log.error("保存搜索记录失败", e);
+        }
+    }
+
+    private void saveFailedSearchRecord(MultipartFile file) {
+        try {
+            SearchRecord record = new SearchRecord();
+            record.setSearchType("IMAGE");
+            record.setStatus("FAILED");
+            record.setResultCount(0);
+            searchRecordService.saveRecord(record);
+        } catch (Exception e) {
+            log.error("保存失败搜索记录失败", e);
+        }
+    }
+
+    private String getExtension(MultipartFile file) {
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename != null && originalFilename.contains(".")) {
+            return originalFilename.substring(originalFilename.lastIndexOf("."));
+        }
+        return ".jpg";
     }
 }
 

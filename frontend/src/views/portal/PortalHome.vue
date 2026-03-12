@@ -41,7 +41,54 @@
           </div>
         </div>
         <div class="hero-image">
-          <div class="hero-placeholder">
+          <div v-if="searchRecords.length" class="search-carousel-wrapper">
+            <div class="carousel-title">最新识别记录</div>
+            <el-carousel height="220px" :interval="4000" indicator-position="outside">
+              <el-carousel-item v-for="record in searchRecords" :key="record.id">
+                <div class="carousel-card">
+                  <div class="carousel-images">
+                    <div class="carousel-img-box">
+                      <img
+                        v-if="record.searchImagePath"
+                        :src="record.searchImagePath"
+                        alt="搜索图片"
+                        class="carousel-img"
+                      />
+                      <div v-else class="carousel-img-empty">搜索图片</div>
+                      <span class="img-label">上传照片</span>
+                    </div>
+                    <div class="carousel-arrow">→</div>
+                    <div class="carousel-img-box">
+                      <img
+                        v-if="record.matchedDogImage"
+                        :src="record.matchedDogImage"
+                        alt="匹配犬只"
+                        class="carousel-img"
+                      />
+                      <div v-else class="carousel-img-empty">未匹配</div>
+                      <span class="img-label">匹配结果</span>
+                    </div>
+                  </div>
+                  <div class="carousel-info">
+                    <p v-if="record.matchedDogName">
+                      <strong>犬只：</strong>{{ record.matchedDogName }}
+                    </p>
+                    <p v-if="record.matchedOwnerName">
+                      <strong>主人：</strong>{{ record.matchedOwnerName }}
+                    </p>
+                    <p>
+                      <strong>相似度：</strong>
+                      <span class="similarity-tag" :class="getSimilarityClass(record.topSimilarity)">
+                        {{ formatSimilarity(record.topSimilarity) }}
+                      </span>
+                    </p>
+                    <p class="record-time">{{ formatTime(record.createdAt) }}</p>
+                  </div>
+                </div>
+              </el-carousel-item>
+            </el-carousel>
+          </div>
+          <div v-else class="hero-placeholder">
             <span class="hero-icon">🐕</span>
             <p>智能识别</p>
           </div>
@@ -134,16 +181,49 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { getLatestSearchRecords, type SearchRecordItem } from '@/api/search'
 
 const router = useRouter()
 const activeMenu = ref('home')
+const searchRecords = ref<SearchRecordItem[]>([])
 
 const handleMenuSelect = (key: string) => {
   activeMenu.value = key
-  // 可以添加滚动到对应区域的逻辑
 }
+
+const fetchLatestRecords = async () => {
+  try {
+    const res: any = await getLatestSearchRecords(5)
+    searchRecords.value = res.data || []
+  } catch {
+    searchRecords.value = []
+  }
+}
+
+const formatSimilarity = (sim?: number) => {
+  if (sim === undefined || sim === null) return '未知'
+  return (sim * 100).toFixed(1) + '%'
+}
+
+const getSimilarityClass = (sim?: number) => {
+  if (!sim) return 'low'
+  if (sim >= 0.9) return 'high'
+  if (sim >= 0.7) return 'medium'
+  return 'low'
+}
+
+const formatTime = (dateStr?: string) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+onMounted(() => {
+  fetchLatestRecords()
+})
 </script>
 
 <style scoped>
@@ -251,6 +331,114 @@ const handleMenuSelect = (key: string) => {
   font-size: 24px;
   margin: 0;
   opacity: 0.9;
+}
+
+.search-carousel-wrapper {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 20px 24px 12px;
+  backdrop-filter: blur(10px);
+  min-width: 380px;
+  max-width: 460px;
+}
+
+.carousel-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  text-align: center;
+  opacity: 0.95;
+  letter-spacing: 1px;
+}
+
+.carousel-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.carousel-images {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.carousel-img-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.carousel-img {
+  width: 100px;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.carousel-img-empty {
+  width: 100px;
+  height: 100px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  opacity: 0.6;
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+}
+
+.img-label {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.carousel-arrow {
+  font-size: 28px;
+  opacity: 0.6;
+  margin-bottom: 20px;
+}
+
+.carousel-info {
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.carousel-info p {
+  margin: 2px 0;
+}
+
+.similarity-tag {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.similarity-tag.high {
+  background: rgba(103, 194, 58, 0.3);
+  color: #a0f060;
+}
+
+.similarity-tag.medium {
+  background: rgba(230, 162, 60, 0.3);
+  color: #f0c060;
+}
+
+.similarity-tag.low {
+  background: rgba(245, 108, 108, 0.3);
+  color: #f0a0a0;
+}
+
+.record-time {
+  font-size: 11px;
+  opacity: 0.5;
 }
 
 .features-section,

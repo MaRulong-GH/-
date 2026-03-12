@@ -27,3 +27,21 @@ export const searchDogByImage = (file: File) => {
     headers: { 'Content-Type': 'multipart/form-data' }
   })
 }
+
+export interface SearchRecordItem {
+  id: number
+  searchImagePath?: string
+  resultCount: number
+  topSimilarity?: number
+  matchedDogId?: number
+  matchedDogName?: string
+  matchedDogImage?: string
+  matchedOwnerName?: string
+  searchType: string
+  status: string
+  createdAt: string
+}
+
+export const getLatestSearchRecords = (limit = 5) => {
+  return request.get<SearchRecordItem[]>('/search/records/latest', { params: { limit } })
+}
