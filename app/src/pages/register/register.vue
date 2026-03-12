@@ -12,8 +12,21 @@
           class="input-field"
           type="text"
           v-model="form.username"
-          placeholder="3-20个字符"
+          placeholder="3-20个字符，仅英文/数字/下划线"
           :maxlength="20"
+          @input="onUsernameInput"
+        />
+        <text v-if="form.username && !isUsernameValid" class="field-hint error">仅支持英文字母、数字和下划线</text>
+      </view>
+
+      <view class="input-group">
+        <text class="input-label">昵称</text>
+        <input
+          class="input-field"
+          type="text"
+          v-model="form.nickname"
+          placeholder="选填，用于展示的名称"
+          :maxlength="50"
         />
       </view>
 
@@ -50,12 +63,12 @@
       </view>
 
       <view class="input-group">
-        <text class="input-label">手机号</text>
+        <text class="input-label">手机号 <text class="required">*</text></text>
         <input
           class="input-field"
           type="number"
           v-model="form.phone"
-          placeholder="选填，11位手机号"
+          placeholder="11位手机号"
           :maxlength="11"
         />
       </view>
@@ -141,6 +154,7 @@ const locating = ref(false)
 
 const form = reactive({
   username: '',
+  nickname: '',
   password: '',
   confirmPassword: '',
   email: '',
@@ -149,6 +163,17 @@ const form = reactive({
   longitude: null as number | null,
   address: ''
 })
+
+const usernameRegex = /^[a-zA-Z0-9_]*$/
+const isUsernameValid = ref(true)
+
+const onUsernameInput = () => {
+  const filtered = form.username.replace(/[^a-zA-Z0-9_]/g, '')
+  if (filtered !== form.username) {
+    form.username = filtered
+  }
+  isUsernameValid.value = usernameRegex.test(form.username)
+}
 
 const locationDetail = reactive({
   province: '',
@@ -267,6 +292,10 @@ const validateForm = () => {
     uni.showToast({ title: '用户名至少3个字符', icon: 'none' })
     return false
   }
+  if (!usernameRegex.test(form.username)) {
+    uni.showToast({ title: '用户名只能包含英文、数字和下划线', icon: 'none' })
+    return false
+  }
   if (!form.password.trim()) {
     uni.showToast({ title: '请输入密码', icon: 'none' })
     return false
@@ -283,7 +312,11 @@ const validateForm = () => {
     uni.showToast({ title: '邮箱格式不正确', icon: 'none' })
     return false
   }
-  if (form.phone && !/^1[3-9]\d{9}$/.test(form.phone)) {
+  if (!form.phone.trim()) {
+    uni.showToast({ title: '请输入手机号', icon: 'none' })
+    return false
+  }
+  if (!/^1[3-9]\d{9}$/.test(form.phone)) {
     uni.showToast({ title: '手机号格式不正确', icon: 'none' })
     return false
   }
@@ -297,9 +330,10 @@ const handleRegister = async () => {
   try {
     const res = await register({
       username: form.username.trim(),
+      nickname: form.nickname.trim() || undefined,
       password: form.password,
       email: form.email || undefined,
-      phone: form.phone || undefined,
+      phone: form.phone.trim(),
       latitude: form.latitude || undefined,
       longitude: form.longitude || undefined,
       address: form.address || undefined
@@ -375,6 +409,16 @@ const goToLogin = () => {
 }
 
 .required {
+  color: #ef4444;
+}
+
+.field-hint {
+  font-size: 22rpx;
+  margin-top: 8rpx;
+  display: block;
+}
+
+.field-hint.error {
   color: #ef4444;
 }
 

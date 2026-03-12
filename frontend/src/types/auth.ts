@@ -5,9 +5,10 @@ export interface LoginRequest {
 
 export interface RegisterRequest {
   username: string
+  nickname?: string
   password: string
   email?: string
-  phone?: string
+  phone: string
   latitude?: number
   longitude?: number
   address?: string

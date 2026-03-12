@@ -36,6 +36,7 @@ public class AuthServiceImpl implements AuthService {
         // 创建新用户
         User user = new User();
         user.setUsername(request.getUsername());
+        user.setNickname(request.getNickname());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setEmail(request.getEmail());
         user.setPhone(request.getPhone());

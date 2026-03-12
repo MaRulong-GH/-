@@ -11,9 +11,10 @@ export const login = (data: { username: string; password: string }) => {
 // 注册
 export const register = (data: {
   username: string
+  nickname?: string
   password: string
   email?: string
-  phone?: string
+  phone: string
   latitude?: number
   longitude?: number
   address?: string
