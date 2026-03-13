@@ -5,11 +5,15 @@
 import { uploadFile, get } from '../utils/request'
 
 // 图片搜索寻找主人 - 对应后端 SearchController /search/dog/image
-export const searchByImage = (filePath: string, topK: number = 10) => {
+export const searchByImage = (filePath: string, topK: number = 10, latitude?: number, longitude?: number, address?: string) => {
+  const formData: Record<string, any> = { topK: topK.toString() }
+  if (latitude != null) formData.latitude = latitude.toString()
+  if (longitude != null) formData.longitude = longitude.toString()
+  if (address) formData.address = address
   return uploadFile({
     url: '/search/dog/image',
     filePath,
-    formData: { topK: topK.toString() }
+    formData
   })
 }
 

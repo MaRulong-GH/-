@@ -1,86 +1,87 @@
 {
-  "name": "宠物犬识别",
-  "appid": "__UNI__DOG_ID",
-  "description": "宠物犬识别服务APP - 走失犬只寻回与身份核验",
-  "versionName": "1.0.0",
-  "versionCode": "100",
-  "transformPx": false,
-  "app-plus": {
-    "usingComponents": true,
-    "nvueStyleCompiler": "uni-app",
-    "compilerVersion": 3,
-    "splashscreen": {
-      "alwaysShowBeforeRender": true,
-      "waiting": true,
-      "autoclose": true,
-      "delay": 0
-    },
-    "modules": {
-      "Camera": {},
-      "VideoPlayer": {}
-    },
-    "distribute": {
-      "android": {
-        "permissions": [
-          "<uses-permission android:name=\"android.permission.CAMERA\"/>",
-          "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>",
-          "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\"/>",
-          "<uses-permission android:name=\"android.permission.INTERNET\"/>",
-          "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
-        ],
-        "minSdkVersion": 21,
-        "targetSdkVersion": 33
-      },
-      "ios": {
-        "dSYMs": false
-      },
-      "sdkConfigs": {}
-    }
-  },
-  "quickapp": {},
-  "mp-weixin": {
-    "appid": "wxXXXXXXXXXXXXXXXX",
-    "setting": {
-      "urlCheck": false,
-      "es6": true,
-      "postcss": true,
-      "minified": true
-    },
-    "usingComponents": true,
-    "permission": {
-      "scope.userLocation": {
-        "desc": "获取位置信息用于寻找走失宠物"
-      }
-    },
-    "requiredPrivateInfos": ["chooseImage", "chooseVideo"]
-  },
-  "mp-alipay": {
-    "usingComponents": true
-  },
-  "h5": {
-    "sdkConfigs": {
-      "maps": {
-        "qqmap": {
-          "key": "DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL"
-        }
-      }
-    },
-    "devServer": {
-      "port": 5175,
-      "proxy": {
-        "/api": {
-          "target": "http://localhost:8080",
-          "changeOrigin": true
+    "name" : "宠物犬识别",
+    "appid" : "__UNI__D351580",
+    "description" : "宠物犬识别服务APP - 走失犬只寻回与身份核验",
+    "versionName" : "1.0.0",
+    "versionCode" : "100",
+    "transformPx" : false,
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
         },
-        "/ai": {
-          "target": "http://localhost:8000",
-          "changeOrigin": true
+        "modules" : {
+            "Camera" : {},
+            "VideoPlayer" : {}
+        },
+        "distribute" : {
+            "android" : {
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                    "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>",
+                    "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\"/>",
+                    "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
+                ],
+                "minSdkVersion" : 21,
+                "targetSdkVersion" : 33
+            },
+            "ios" : {
+                "dSYMs" : false
+            },
+            "sdkConfigs" : {}
         }
-      }
     },
-    "router": {
-      "mode": "hash"
+    "quickapp" : {},
+    "mp-weixin" : {
+        "appid" : "wxXXXXXXXXXXXXXXXX",
+        "setting" : {
+            "urlCheck" : false,
+            "es6" : true,
+            "postcss" : true,
+            "minified" : true
+        },
+        "usingComponents" : true,
+        "permission" : {
+            "scope.userLocation" : {
+                "desc" : "获取位置信息用于寻找走失宠物"
+            }
+        },
+        "requiredPrivateInfos" : [ "chooseImage", "chooseVideo" ]
     },
-    "title": "宠物犬识别"
-  }
+    "mp-alipay" : {
+        "usingComponents" : true
+    },
+    "h5" : {
+        "sdkConfigs" : {
+            "maps" : {
+                "qqmap" : {
+                    "key" : "DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL"
+                }
+            }
+        },
+        "devServer" : {
+            "port" : 5175,
+            "proxy" : {
+                "/api" : {
+                    "target" : "http://localhost:8080",
+                    "changeOrigin" : true
+                },
+                "/ai" : {
+                    "target" : "http://localhost:8000",
+                    "changeOrigin" : true
+                }
+            }
+        },
+        "router" : {
+            "mode" : "hash"
+        },
+        "title" : "宠物犬识别"
+    },
+    "vueVersion" : "3"
 }

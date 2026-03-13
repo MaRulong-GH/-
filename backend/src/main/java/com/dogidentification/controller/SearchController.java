@@ -53,7 +53,12 @@ public class SearchController {
 
     @Operation(summary = "上传狗狗图片搜索主人", description = "路人上传流浪狗照片，返回相似狗及主人信息")
     @PostMapping("/dog/image")
-    public Result<?> searchDogByImage(@RequestParam("file") MultipartFile file) {
+    public Result<?> searchDogByImage(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "latitude", required = false) Double latitude,
+            @RequestParam(value = "longitude", required = false) Double longitude,
+            @RequestParam(value = "address", required = false) String address
+    ) {
         try {
             if (file == null || file.isEmpty()) {
                 return Result.error(400, "文件不能为空");
@@ -181,7 +186,7 @@ public class SearchController {
                     .collect(Collectors.toList());
 
             // 7. 保存搜索记录（异步）——包括未匹配的情况
-            saveSearchRecord(file, finalResults);
+            saveSearchRecord(file, finalResults, latitude, longitude, address);
 
             Map<String, Object> respData = new HashMap<>();
             respData.put("results", finalResults);
@@ -191,12 +196,12 @@ public class SearchController {
             return Result.success(msg, respData);
         } catch (Exception e) {
             log.error("寻找主人搜索失败", e);
-            saveFailedSearchRecord(file);
+            saveFailedSearchRecord(file, latitude, longitude, address);
             return Result.error(500, "搜索失败: " + e.getMessage());
         }
     }
 
-    private void saveSearchRecord(MultipartFile file, List<FindOwnerResult> results) {
+    private void saveSearchRecord(MultipartFile file, List<FindOwnerResult> results, Double latitude, Double longitude, String address) {
         try {
             SearchRecord record = new SearchRecord();
 
@@ -205,6 +210,9 @@ public class SearchController {
                     : null;
             record.setSearchImagePath(imagePath);
             record.setSearchType("IMAGE");
+            record.setLatitude(latitude);
+            record.setLongitude(longitude);
+            record.setAddress(address);
 
             if (results.isEmpty()) {
                 record.setResultCount(0);
@@ -226,12 +234,15 @@ public class SearchController {
         }
     }
 
-    private void saveFailedSearchRecord(MultipartFile file) {
+    private void saveFailedSearchRecord(MultipartFile file, Double latitude, Double longitude, String address) {
         try {
             SearchRecord record = new SearchRecord();
             record.setSearchType("IMAGE");
             record.setStatus("FAILED");
             record.setResultCount(0);
+            record.setLatitude(latitude);
+            record.setLongitude(longitude);
+            record.setAddress(address);
             searchRecordService.saveRecord(record);
         } catch (Exception e) {
             log.error("保存失败搜索记录失败", e);

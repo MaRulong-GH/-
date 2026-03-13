@@ -7,12 +7,22 @@
       <text class="intro-desc">上传或拍摄走失宠物的照片，系统将自动识别并匹配已注册的宠物信息</text>
     </view>
 
+    <!-- 定位状态 -->
+    <view class="location-bar" v-if="locationText">
+      <text class="location-icon">📍</text>
+      <text class="location-text">{{ locationText }}</text>
+    </view>
+    <view class="location-bar locating" v-else-if="locating">
+      <text class="location-icon">📍</text>
+      <text class="location-text">正在获取位置信息...</text>
+    </view>
+
     <!-- 上传区域 -->
     <view class="upload-section">
       <view class="upload-area" @click="chooseImage" v-if="!selectedImage">
-        <view class="upload-icon">+</view>
-        <text class="upload-text">点击上传照片</text>
-        <text class="upload-hint">支持JPG、PNG格式</text>
+        <view class="upload-icon-big">📷</view>
+        <text class="upload-text">拍照或上传宠物照片</text>
+        <text class="upload-hint">支持 JPG、PNG 格式，拍摄越清晰匹配越精准</text>
       </view>
 
       <view class="preview-area" v-else>
@@ -124,11 +134,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { searchByImage } from '../../api/search'
 import { getImageUrl } from '../../utils/request'
+import { get } from '../../utils/request'
 
-// 后端 FindOwnerResult 返回的数据结构
 interface SearchResult {
   dogId: number
   dogName: string
@@ -150,7 +160,62 @@ const searching = ref(false)
 const searched = ref(false)
 const searchResults = ref<SearchResult[]>([])
 
-// 状态文本
+const locating = ref(false)
+const latitude = ref<number | null>(null)
+const longitude = ref<number | null>(null)
+const locationText = ref('')
+
+// 页面加载时自动获取位置
+onMounted(() => {
+  autoLocate()
+})
+
+const autoLocate = () => {
+  locating.value = true
+  uni.getLocation({
+    type: 'gcj02',
+    success: (pos) => {
+      latitude.value = pos.latitude
+      longitude.value = pos.longitude
+      reverseGeocode(pos.latitude, pos.longitude)
+    },
+    fail: () => {
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            latitude.value = pos.coords.latitude
+            longitude.value = pos.coords.longitude
+            reverseGeocode(pos.coords.latitude, pos.coords.longitude)
+          },
+          () => {
+            locating.value = false
+            locationText.value = ''
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        )
+      } else {
+        locating.value = false
+      }
+    }
+  })
+}
+
+const reverseGeocode = async (lat: number, lng: number) => {
+  try {
+    const res: any = await get('/geocode/reverse', { lat, lng }, { showLoading: false, showError: false })
+    if (res.data) {
+      const r = res.data
+      locationText.value = r.address || r.formatted_addresses?.recommend || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+    } else {
+      locationText.value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+    }
+  } catch {
+    locationText.value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+  } finally {
+    locating.value = false
+  }
+}
+
 const statusText = (status?: string) => {
   const map: Record<string, string> = {
     'ACTIVE': '正常',
@@ -160,7 +225,6 @@ const statusText = (status?: string) => {
   return map[status || 'ACTIVE'] || '正常'
 }
 
-// 选择图片
 const chooseImage = () => {
   uni.chooseImage({
     count: 1,
@@ -174,7 +238,6 @@ const chooseImage = () => {
   })
 }
 
-// 开始搜索
 const startSearch = async () => {
   if (!selectedImage.value) {
     uni.showToast({ title: '请先选择图片', icon: 'none' })
@@ -185,8 +248,13 @@ const startSearch = async () => {
   searched.value = false
 
   try {
-    const res = await searchByImage(selectedImage.value, 10)
-    // 后端返回 { results: [...], count: number }
+    const res = await searchByImage(
+      selectedImage.value,
+      10,
+      latitude.value ?? undefined,
+      longitude.value ?? undefined,
+      locationText.value || undefined
+    )
     const results = res.data?.results || []
     searchResults.value = results
     searched.value = true
@@ -252,6 +320,34 @@ const viewDetail = (item: SearchResult) => {
   line-height: 1.6;
 }
 
+/* 定位状态栏 */
+.location-bar {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 12rpx;
+  padding: 16rpx 24rpx;
+  margin-bottom: 20rpx;
+  gap: 10rpx;
+}
+
+.location-bar.locating {
+  opacity: 0.6;
+}
+
+.location-icon {
+  font-size: 28rpx;
+}
+
+.location-text {
+  font-size: 24rpx;
+  color: #666666;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 上传区域 */
 .upload-section {
   background: #ffffff;
@@ -266,14 +362,13 @@ const viewDetail = (item: SearchResult) => {
   align-items: center;
   justify-content: center;
   height: 400rpx;
-  border: 4rpx dashed #d1d5db;
+  border: 4rpx dashed #3b82f6;
   border-radius: 16rpx;
-  background: #f9fafb;
+  background: #f0f7ff;
 }
 
-.upload-icon {
+.upload-icon-big {
   font-size: 80rpx;
-  color: #9ca3af;
   margin-bottom: 16rpx;
 }
 

@@ -21,6 +21,9 @@ public class SearchRecord {
     private String matchedDogName;
     private String matchedDogImage;
     private String matchedOwnerName;
+    private Double latitude;
+    private Double longitude;
+    private String address;
     private String searchType;
     private String status;
     private LocalDateTime createdAt;
