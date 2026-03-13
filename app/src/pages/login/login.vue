@@ -8,12 +8,12 @@
 
     <view class="login-form">
       <view class="input-group">
-        <text class="input-label">用户名</text>
+        <text class="input-label">用户名 / 手机号</text>
         <input
           class="input-field"
           type="text"
           v-model="form.username"
-          placeholder="请输入用户名"
+          placeholder="请输入用户名或手机号"
           :maxlength="20"
         />
       </view>

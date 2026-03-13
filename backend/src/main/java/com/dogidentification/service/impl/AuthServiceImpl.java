@@ -72,8 +72,12 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public Result<?> login(LoginRequest request) {
-        // 查找用户
-        User user = userMapper.selectByUsername(request.getUsername());
+        // 支持用户名或手机号登录
+        String account = request.getUsername();
+        User user = userMapper.selectByUsername(account);
+        if (user == null) {
+            user = userMapper.selectByPhone(account);
+        }
         if (user == null) {
             return Result.error(1002, "用户名或密码错误");
         }
