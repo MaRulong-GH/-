@@ -103,6 +103,11 @@ const routes: RouteRecordRaw[] = [
             path: 'dog-registration',
             name: 'AdminDogRegistration',
             component: () => import('../views/admin/DogRegistration.vue')
+          },
+          {
+            path: 'dog-breeds',
+            name: 'AdminDogBreeds',
+            component: () => import('../views/admin/DogBreedManagement.vue')
           }
         ]
       }
