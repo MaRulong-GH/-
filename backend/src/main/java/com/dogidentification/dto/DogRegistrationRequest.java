@@ -17,6 +17,12 @@ public class DogRegistrationRequest {
     private Double latitude;
     private Double longitude;
     private String address;
+    /**
+     * 宠物状态
+     * ACTIVE-在家/正常
+     * LOST-走失
+     */
+    private String status;
     private String registrationType;  // IMAGE, VIDEO, MULTI_IMAGE
     private String vectorType;  // FRONT(正面照), SIDE(侧面照), NOSE(鼻纹照)
     private MultipartFile file;  // 图片或视频文件

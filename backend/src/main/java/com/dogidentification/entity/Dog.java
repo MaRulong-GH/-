@@ -25,6 +25,7 @@ public class Dog {
     private Double longitude;
     private String address;
     private String status;
+    private String registrationType;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

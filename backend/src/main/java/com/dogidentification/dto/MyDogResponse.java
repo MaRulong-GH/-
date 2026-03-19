@@ -18,6 +18,7 @@ public class MyDogResponse {
     private Double longitude;
     private String address;
     private String status;
+    private String registrationType;
     private String imagePath;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

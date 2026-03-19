@@ -26,6 +26,6 @@ public interface RegistrationService {
     /**
      * 注册犬只（多图）- 参数形式，供前端多图上传
      */
-    Result<RegistrationResponse> registerDogWithMultiImages(String name, String breed, String color, String gender, String birthDate, String description, Double latitude, Double longitude, String address, MultipartFile[] files, String[] vectorTypes, Long userId);
+    Result<RegistrationResponse> registerDogWithMultiImages(String name, String breed, String color, String gender, String birthDate, String description, String status, Double latitude, Double longitude, String address, MultipartFile[] files, String[] vectorTypes, Long userId);
 }
 

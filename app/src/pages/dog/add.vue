@@ -92,6 +92,26 @@
       </view>
 
       <view class="input-group">
+        <text class="input-label">宠物状态</text>
+        <view class="status-options">
+          <view
+            class="status-option"
+            :class="{ active: form.status === 'ACTIVE' }"
+            @click="form.status = 'ACTIVE'"
+          >
+            <text class="status-text">在家</text>
+          </view>
+          <view
+            class="status-option"
+            :class="{ active: form.status === 'LOST' }"
+            @click="form.status = 'LOST'"
+          >
+            <text class="status-text">走失</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="input-group">
         <text class="input-label">出生日期</text>
         <picker mode="date" :value="form.birthDate" @change="onDateChange">
           <view class="input-field picker-field">
@@ -152,6 +172,7 @@ const form = reactive({
   breed: '',
   color: '',
   gender: 'UNKNOWN',
+  status: 'ACTIVE',
   birthDate: '',
   description: '',
   latitude: null as number | null,
@@ -295,6 +316,7 @@ const handleSubmit = () => {
     breed: form.breed || '',
     color: form.color || '',
     gender: form.gender,
+    status: form.status,
     birthDate: form.birthDate || '',
     description: form.description || '',
     latitude: form.latitude,
@@ -405,6 +427,39 @@ const handleSubmit = () => {
 }
 
 .gender-option.active .gender-text {
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+/* 宠物状态选择 */
+.status-options {
+  display: flex;
+  gap: 20rpx;
+}
+
+.status-option {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24rpx;
+  background: #f5f7fa;
+  border-radius: 16rpx;
+  border: 4rpx solid transparent;
+  transition: all 0.3s;
+}
+
+.status-option.active {
+  background: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.status-text {
+  font-size: 26rpx;
+  color: #666666;
+}
+
+.status-option.active .status-text {
   color: #3b82f6;
   font-weight: 500;
 }

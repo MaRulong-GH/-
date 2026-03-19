@@ -130,6 +130,7 @@ interface DogForm {
   breed: string
   color: string
   gender: string
+  status?: string
   birthDate: string
   description: string
   latitude?: number | null
@@ -142,6 +143,7 @@ const dogForm = reactive<DogForm>({
   breed: '',
   color: '',
   gender: '',
+  status: 'ACTIVE',
   birthDate: '',
   description: ''
 })

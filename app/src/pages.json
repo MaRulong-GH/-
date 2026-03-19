@@ -65,6 +65,14 @@
       }
     },
     {
+      "path": "pages/dog/edit",
+      "style": {
+        "navigationBarTitleText": "编辑宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/dog/register",
       "style": {
         "navigationBarTitleText": "注册识别",

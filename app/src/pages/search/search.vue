@@ -124,8 +124,33 @@
       </view>
     </view>
 
-    <!-- 无结果提示 -->
-    <view class="no-result" v-if="searched && searchResults.length === 0">
+    <!-- 自动登记流浪宠物提示 -->
+    <view class="stray-registered" v-if="strayRegistered && strayDog">
+      <view class="stray-card">
+        <view class="stray-icon">🐾</view>
+        <text class="stray-title">已自动登记为流浪宠物</text>
+        <text class="stray-desc">
+          系统未找到高度匹配的宠物，已将该宠物自动登记入库，方便日后主人寻找。
+        </text>
+        <view class="stray-info">
+          <view class="stray-info-row">
+            <text class="stray-label">宠物编号</text>
+            <text class="stray-value">{{ strayDog.dogId }}</text>
+          </view>
+          <view class="stray-info-row">
+            <text class="stray-label">登记名称</text>
+            <text class="stray-value highlight">{{ strayDog.dogName }}</text>
+          </view>
+          <view class="stray-info-row" v-if="strayDog.address">
+            <text class="stray-label">发现地点</text>
+            <text class="stray-value">{{ strayDog.address }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 无结果提示（非自动登记的情况） -->
+    <view class="no-result" v-if="searched && searchResults.length === 0 && !strayRegistered">
       <view class="no-result-icon">😔</view>
       <text class="no-result-text">未找到匹配的宠物</text>
       <text class="no-result-hint">请尝试上传更清晰的照片</text>
@@ -159,6 +184,8 @@ const selectedImage = ref('')
 const searching = ref(false)
 const searched = ref(false)
 const searchResults = ref<SearchResult[]>([])
+const strayRegistered = ref(false)
+const strayDog = ref<{ dogId: number; dogName: string; address?: string } | null>(null)
 
 const locating = ref(false)
 const latitude = ref<number | null>(null)
@@ -220,7 +247,8 @@ const statusText = (status?: string) => {
   const map: Record<string, string> = {
     'ACTIVE': '正常',
     'LOST': '走失',
-    'FOUND': '已找回'
+    'FOUND': '已找回',
+    'STRAY': '流浪'
   }
   return map[status || 'ACTIVE'] || '正常'
 }
@@ -234,6 +262,8 @@ const chooseImage = () => {
       selectedImage.value = res.tempFilePaths[0]
       searched.value = false
       searchResults.value = []
+      strayRegistered.value = false
+      strayDog.value = null
     }
   })
 }
@@ -246,6 +276,8 @@ const startSearch = async () => {
 
   searching.value = true
   searched.value = false
+  strayRegistered.value = false
+  strayDog.value = null
 
   try {
     const res = await searchByImage(
@@ -255,11 +287,16 @@ const startSearch = async () => {
       longitude.value ?? undefined,
       locationText.value || undefined
     )
-    const results = res.data?.results || []
+    const data = res.data || {}
+    const results = data.results || []
     searchResults.value = results
     searched.value = true
-    
-    if (searchResults.value.length > 0) {
+
+    if (data.strayRegistered && data.strayDog) {
+      strayRegistered.value = true
+      strayDog.value = data.strayDog
+      uni.showToast({ title: '已自动登记为流浪宠物', icon: 'none', duration: 2500 })
+    } else if (searchResults.value.length > 0) {
       uni.showToast({ title: `找到${searchResults.value.length}个匹配`, icon: 'success' })
     }
   } catch (error) {
@@ -575,6 +612,76 @@ const viewDetail = (item: SearchResult) => {
 .info-value.status-FOUND {
   background: #dbeafe;
   color: #2563eb;
+}
+
+/* 流浪宠物自动登记卡片 */
+.stray-registered {
+  margin-bottom: 30rpx;
+}
+
+.stray-card {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border-radius: 20rpx;
+  padding: 40rpx;
+  text-align: center;
+  border: 2rpx solid #f59e0b;
+}
+
+.stray-icon {
+  font-size: 72rpx;
+  margin-bottom: 16rpx;
+}
+
+.stray-title {
+  display: block;
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #92400e;
+  margin-bottom: 16rpx;
+}
+
+.stray-desc {
+  display: block;
+  font-size: 26rpx;
+  color: #78350f;
+  line-height: 1.6;
+  margin-bottom: 24rpx;
+}
+
+.stray-info {
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 12rpx;
+  padding: 20rpx 24rpx;
+  text-align: left;
+}
+
+.stray-info-row {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 0;
+  border-bottom: 1rpx solid rgba(245, 158, 11, 0.2);
+}
+
+.stray-info-row:last-child {
+  border-bottom: none;
+}
+
+.stray-label {
+  font-size: 24rpx;
+  color: #92400e;
+  min-width: 140rpx;
+  flex-shrink: 0;
+}
+
+.stray-value {
+  font-size: 26rpx;
+  color: #78350f;
+  font-weight: 500;
+}
+
+.stray-value.highlight {
+  color: #d97706;
+  font-weight: bold;
 }
 
 /* 无结果 */

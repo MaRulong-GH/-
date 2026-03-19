@@ -63,6 +63,7 @@
       <button class="btn-primary" @click="goToRegister">
         {{ hasRegistration ? '更新识别特征' : '注册识别特征' }}
       </button>
+      <button class="btn-secondary" @click="goToEdit">编辑信息</button>
       <button class="btn-secondary" @click="handleDelete">删除宠物</button>
     </view>
 
@@ -131,7 +132,8 @@ const statusText = computed(() => {
   const map: Record<string, string> = {
     'ACTIVE': '正常',
     'LOST': '走失',
-    'FOUND': '已找回'
+    'FOUND': '已找回',
+    'STRAY': '流浪'
   }
   return map[dog.value?.status || 'ACTIVE'] || '正常'
 })
@@ -139,7 +141,8 @@ const statusText = computed(() => {
 const statusClass = computed(() => ({
   'status-active': dog.value?.status === 'ACTIVE' || !dog.value?.status,
   'status-lost': dog.value?.status === 'LOST',
-  'status-found': dog.value?.status === 'FOUND'
+  'status-found': dog.value?.status === 'FOUND',
+  'status-stray': dog.value?.status === 'STRAY'
 }))
 
 const hasRegistration = computed(() => dog.value?.hasRegistration)
@@ -188,10 +191,32 @@ const goToRegister = () => {
     color: dog.value.color || '',
     gender: dog.value.gender || 'UNKNOWN',
     birthDate: dog.value.birthDate || '',
-    description: dog.value.description || ''
+    description: dog.value.description || '',
+    status: dog.value.status || 'ACTIVE'
   }))
   uni.navigateTo({
     url: `/pages/dog/register?formData=${formData}`
+  })
+}
+
+// 编辑宠物信息
+const goToEdit = () => {
+  if (!dog.value) return
+  const dogData = encodeURIComponent(JSON.stringify({
+    id: dog.value.id,
+    name: dog.value.name,
+    breed: dog.value.breed,
+    color: dog.value.color,
+    gender: dog.value.gender,
+    birthDate: dog.value.birthDate,
+    description: dog.value.description,
+    status: dog.value.status,
+    latitude: (dog.value as any).latitude,
+    longitude: (dog.value as any).longitude,
+    address: (dog.value as any).address,
+  }))
+  uni.navigateTo({
+    url: `/pages/dog/edit?id=${dog.value.id}&dogData=${dogData}`
   })
 }
 
@@ -342,7 +367,7 @@ onMounted(() => {
 }
 
 .info-section {
-  /* 单个信息区块 */
+  width: 100%;
 }
 
 .section-title {

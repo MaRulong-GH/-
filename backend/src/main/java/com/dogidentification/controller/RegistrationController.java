@@ -59,6 +59,7 @@ public class RegistrationController {
             @RequestParam(required = false) String gender,
             @RequestParam(required = false) String birthDate,
             @RequestParam(required = false) String description,
+            @RequestParam(required = false) String status,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
             @RequestParam(required = false) String address,
@@ -72,7 +73,7 @@ public class RegistrationController {
         if (files == null || files.length == 0 || vectorTypes == null || vectorTypes.length != files.length) {
             return Result.error(400, "请上传至少一张照片，且每张照片需指定向量类型");
         }
-        return registrationService.registerDogWithMultiImages(name, breed, color, gender, birthDate, description, latitude, longitude, address, files, vectorTypes, userId);
+        return registrationService.registerDogWithMultiImages(name, breed, color, gender, birthDate, description, status, latitude, longitude, address, files, vectorTypes, userId);
     }
 
     /**

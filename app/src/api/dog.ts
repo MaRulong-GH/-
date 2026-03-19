@@ -55,6 +55,7 @@ export const registerWithImage = (data: {
   gender?: string
   birthDate?: string
   description?: string
+  status?: string
 }, filePath: string, vectorType: 'NOSE' | 'BODY' = 'BODY') => {
   return uploadFile({
     url: '/registration/dog/image',
@@ -66,6 +67,7 @@ export const registerWithImage = (data: {
       gender: data.gender || '',
       birthDate: data.birthDate || '',
       description: data.description || '',
+      status: data.status || 'ACTIVE',
       vectorType: vectorType
     }
   })
@@ -80,6 +82,7 @@ export const registerWithMultiImage = async (data: {
   gender?: string
   birthDate?: string
   description?: string
+  status?: string
   latitude?: number | null
   longitude?: number | null
   address?: string
@@ -112,6 +115,7 @@ export const registerWithMultiImage = async (data: {
           gender: data.gender || '',
           birthDate: data.birthDate || '',
           description: data.description || '',
+          status: data.status || 'ACTIVE',
           latitude: data.latitude ?? '',
           longitude: data.longitude ?? '',
           address: data.address || '',

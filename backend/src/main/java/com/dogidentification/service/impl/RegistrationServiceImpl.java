@@ -138,7 +138,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     @Override
     @Transactional
-    public Result<RegistrationResponse> registerDogWithMultiImages(String name, String breed, String color, String gender, String birthDate, String description, Double latitude, Double longitude, String address, MultipartFile[] files, String[] vectorTypes, Long userId) {
+    public Result<RegistrationResponse> registerDogWithMultiImages(String name, String breed, String color, String gender, String birthDate, String description, String status, Double latitude, Double longitude, String address, MultipartFile[] files, String[] vectorTypes, Long userId) {
         if (files == null || files.length == 0 || vectorTypes == null || vectorTypes.length != files.length) {
             return Result.error(400, "请上传至少一张照片，且每张照片需指定向量类型");
         }
@@ -151,6 +151,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             req.setGender(gender != null ? gender : "UNKNOWN");
             req.setBirthDate(birthDate);
             req.setDescription(description);
+            req.setStatus(status);
             req.setLatitude(latitude);
             req.setLongitude(longitude);
             req.setAddress(address);
@@ -270,7 +271,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         dog.setLatitude(request.getLatitude());
         dog.setLongitude(request.getLongitude());
         dog.setAddress(request.getAddress());
-        dog.setStatus("ACTIVE");
+        String status = request.getStatus();
+        dog.setStatus(status != null && !status.isBlank() ? status : "ACTIVE");
+        dog.setRegistrationType("USER");
         dog.setCreatedAt(LocalDateTime.now());
         dog.setUpdatedAt(LocalDateTime.now());
         

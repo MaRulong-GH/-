@@ -208,7 +208,8 @@ const statusText = (status?: string) => {
   const map: Record<string, string> = {
     'ACTIVE': '正常',
     'LOST': '走失',
-    'FOUND': '已找回'
+    'FOUND': '已找回',
+    'STRAY': '流浪'
   }
   return map[status || 'ACTIVE'] || '正常'
 }
@@ -218,7 +219,8 @@ const statusClass = (status?: string) => {
   return {
     'status-active': status === 'ACTIVE' || !status,
     'status-lost': status === 'LOST',
-    'status-found': status === 'FOUND'
+    'status-found': status === 'FOUND',
+    'status-stray': status === 'STRAY'
   }
 }
 
