@@ -58,8 +58,19 @@
       <text class="desc-content">{{ dog.description }}</text>
     </view>
 
-    <!-- 操作按钮 -->
-    <view class="actions" v-if="!isFromSearch">
+    <!-- 位置信息 -->
+    <view class="desc-card" v-if="dog && (dog.address || (dog.latitude != null && dog.longitude != null))">
+      <view class="section-title">位置信息</view>
+      <view class="location-content" v-if="dog.address">
+        {{ dog.address }}
+      </view>
+      <view class="location-content" v-else>
+        {{ Number(dog.latitude).toFixed(6) }}, {{ Number(dog.longitude).toFixed(6) }}
+      </view>
+    </view>
+
+    <!-- 操作按钮（仅自己的宠物可操作，搜索/流浪来源不显示） -->
+    <view class="actions" v-if="!isFromSearch && !isFromStray">
       <button class="btn-primary" @click="goToRegister">
         {{ hasRegistration ? '更新识别特征' : '注册识别特征' }}
       </button>
@@ -96,7 +107,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getDogDetail, deleteDog } from '../../api/dog'
-import { getImageUrl } from '../../utils/request'
+import { getImageUrl, get } from '../../utils/request'
 
 interface DogDetail {
   id: number
@@ -112,12 +123,16 @@ interface DogDetail {
   ownerEmail?: string
   hasRegistration?: boolean
   imagePath?: string
+  latitude?: number
+  longitude?: number
+  address?: string
 }
 
 const dog = ref<DogDetail | null>(null)
 const loading = ref(false)
 const dogId = ref(0)
 const isFromSearch = ref(false)
+const isFromStray = ref(false)
 
 const genderText = computed(() => {
   const map: Record<string, string> = {
@@ -147,6 +162,26 @@ const statusClass = computed(() => ({
 
 const hasRegistration = computed(() => dog.value?.hasRegistration)
 
+// 如果只有经纬度没有地址，尝试反查成可读地址
+const fillAddressByLatLng = async () => {
+  if (!dog.value) return
+  if (dog.value.address && dog.value.address.trim()) return
+  if (dog.value.latitude == null || dog.value.longitude == null) return
+  try {
+    const res: any = await get(
+      '/geocode/reverse',
+      { lat: dog.value.latitude, lng: dog.value.longitude },
+      { showLoading: false, showError: false }
+    )
+    const addr = res?.data?.address || res?.data?.formatted_addresses?.recommend || ''
+    if (addr && dog.value) {
+      dog.value.address = addr
+    }
+  } catch {
+    // 地址解析失败时保留经纬度显示
+  }
+}
+
 // 图片加载成功
 const handleImageLoad = () => {
   console.log('图片加载成功:', dog.value?.imagePath)
@@ -174,6 +209,7 @@ const loadDetail = async () => {
     const res = await getDogDetail(dogId.value)
     console.log('详情数据:', res.data)
     dog.value = res.data
+    await fillAddressByLatLng()
   } catch (error) {
     console.error('加载失败', error)
     uni.showToast({ title: '加载失败', icon: 'none' })
@@ -256,6 +292,10 @@ onLoad((options) => {
     dogId.value = parseInt(options.id)
   }
   
+  if (options?.from === 'stray') {
+    isFromStray.value = true
+  }
+
   if (options?.from === 'search') {
     isFromSearch.value = true
     // 从搜索结果进入，解析搜索数据
@@ -297,8 +337,12 @@ onLoad((options) => {
         birthDate: dogData.birthDate,
         description: dogData.description,
         imagePath: dogData.imagePath,
-        hasRegistration: !!dogData.imagePath
+        hasRegistration: !!dogData.imagePath,
+        latitude: dogData.latitude,
+        longitude: dogData.longitude,
+        address: dogData.address
       }
+      fillAddressByLatLng()
       console.log('详情页数据:', dog.value)
       console.log('图片路径:', dog.value.imagePath)
       console.log('完整图片URL:', dog.value.imagePath ? getImageUrl(dog.value.imagePath) : '无图片')
@@ -447,6 +491,13 @@ onMounted(() => {
   font-size: 28rpx;
   color: #666666;
   line-height: 1.6;
+}
+
+.location-content {
+  font-size: 28rpx;
+  color: #666666;
+  line-height: 1.6;
+  word-break: break-all;
 }
 
 /* 操作按钮 */

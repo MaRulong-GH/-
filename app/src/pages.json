@@ -90,6 +90,14 @@
       }
     },
     {
+      "path": "pages/stray/list",
+      "style": {
+        "navigationBarTitleText": "流浪宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/user/profile",
       "style": {
         "navigationBarTitleText": "个人中心",

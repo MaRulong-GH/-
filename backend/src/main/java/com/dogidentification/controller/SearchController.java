@@ -199,7 +199,7 @@ public class SearchController {
             respData.put("results", finalResults);
             respData.put("count", finalResults.size());
 
-            // 9. 无匹配或最高匹配度 < 30%，自动注册为流浪宠物
+            // 9. 无匹配或最高匹配度 < 50%，自动注册为流浪宠物
             if (maxSimilarity < 0.5) {
                 Map<String, Object> strayInfo = autoRegisterStrayDog(file, features, latitude, longitude, address);
                 respData.put("strayRegistered", true);

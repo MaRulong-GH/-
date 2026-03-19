@@ -113,6 +113,16 @@
             </view>
           </view>
 
+          <view class="feature-item" @click="goToStray">
+            <view class="feature-icon stray-icon">
+              <text class="icon-text">🐾</text>
+            </view>
+            <view class="feature-text">
+              <text class="feature-name">流浪宠物</text>
+              <text class="feature-desc">查看附近流浪宠物</text>
+            </view>
+          </view>
+
           <view class="feature-item" @click="goToProfile">
             <view class="feature-icon user-icon">
               <text class="icon-text">👤</text>
@@ -252,6 +262,10 @@ const goToMyDogs = () => {
     return
   }
   uni.switchTab({ url: '/pages/dog/list' })
+}
+
+const goToStray = () => {
+  uni.navigateTo({ url: '/pages/stray/list' })
 }
 
 const goToProfile = () => {
@@ -585,6 +599,10 @@ onMounted(() => {
 
 .dog-icon {
   background: linear-gradient(135deg, #60a5fa, #3b82f6);
+}
+
+.stray-icon {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
 }
 
 .user-icon {
