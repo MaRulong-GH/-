@@ -354,8 +354,11 @@ onMounted(() => {
 }
 
 .menu-arrow {
+  margin-left: auto;
   font-size: 32rpx;
   color: #cccccc;
+  flex-shrink: 0;
+  text-align: right;
 }
 
 /* 退出登录 */
