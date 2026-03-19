@@ -3,12 +3,16 @@ package com.dogidentification.service.impl;
 import com.dogidentification.common.Result;
 import com.dogidentification.config.JwtConfig;
 import com.dogidentification.dto.LoginRequest;
+import com.dogidentification.dto.PasswordResetCodeRequest;
+import com.dogidentification.dto.PasswordResetRequest;
 import com.dogidentification.dto.RegisterRequest;
 import com.dogidentification.entity.User;
 import com.dogidentification.mapper.UserMapper;
 import com.dogidentification.service.AuthService;
+import com.dogidentification.service.SmsService;
 import com.dogidentification.service.UserRoleService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +27,8 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtConfig jwtConfig;
     private final UserRoleService userRoleService;
+    private final StringRedisTemplate stringRedisTemplate;
+    private final SmsService smsService;
 
     @Override
     @Transactional
@@ -33,9 +39,16 @@ public class AuthServiceImpl implements AuthService {
             return Result.error(1001, "用户名已存在");
         }
 
+        // 检查手机号是否已被使用
+        User existingByPhone = userMapper.selectByPhone(request.getPhone());
+        if (existingByPhone != null) {
+            return Result.error(1005, "手机号已被注册");
+        }
+
         // 创建新用户
         User user = new User();
         user.setUsername(request.getUsername());
+        user.setNickname(request.getNickname());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setEmail(request.getEmail());
         user.setPhone(request.getPhone());
@@ -59,8 +72,12 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public Result<?> login(LoginRequest request) {
-        // 查找用户
-        User user = userMapper.selectByUsername(request.getUsername());
+        // 支持用户名或手机号登录
+        String account = request.getUsername();
+        User user = userMapper.selectByUsername(account);
+        if (user == null) {
+            user = userMapper.selectByPhone(account);
+        }
         if (user == null) {
             return Result.error(1002, "用户名或密码错误");
         }
@@ -95,6 +112,68 @@ public class AuthServiceImpl implements AuthService {
         response.setUserInfo(userInfo);
 
         return Result.success("登录成功", response);
+    }
+
+    @Override
+    public Result<?> sendPasswordResetCode(PasswordResetCodeRequest request) {
+        String phone = request.getPhone();
+
+        // 检查手机号是否已注册
+        User user = userMapper.selectByPhone(phone);
+        if (user == null) {
+            return Result.error(1006, "该手机号未注册");
+        }
+
+        String rateKey = "auth:reset:rate:" + phone;
+        String codeKey = "auth:reset:code:" + phone;
+
+        // 简单频率限制：60 秒内只能获取一次
+        String rateVal = stringRedisTemplate.opsForValue().get(rateKey);
+        if (rateVal != null) {
+            return Result.error(1007, "请求过于频繁，请稍后再试");
+        }
+
+        // 生成 6 位数字验证码
+        String code = String.format("%06d", (int) (Math.random() * 1_000_000));
+
+        // 保存验证码，5 分钟有效
+        stringRedisTemplate.opsForValue().set(codeKey, code, java.time.Duration.ofMinutes(5));
+        // 频率限制 key，60 秒
+        stringRedisTemplate.opsForValue().set(rateKey, "1", java.time.Duration.ofSeconds(60));
+
+        // 发送短信（目前为模拟实现）
+        String content = "【宠物犬识别】本次重置密码验证码为 " + code + "，5 分钟内有效。若非本人操作请忽略。";
+        smsService.sendSms(phone, content);
+
+        return Result.success("验证码已发送", null);
+    }
+
+    @Override
+    public Result<?> resetPassword(PasswordResetRequest request) {
+        String phone = request.getPhone();
+        String codeKey = "auth:reset:code:" + phone;
+
+        String cachedCode = stringRedisTemplate.opsForValue().get(codeKey);
+        if (cachedCode == null) {
+            return Result.error(1008, "验证码已失效，请重新获取");
+        }
+
+        if (!cachedCode.equalsIgnoreCase(request.getCode().trim())) {
+            return Result.error(1009, "验证码不正确");
+        }
+
+        User user = userMapper.selectByPhone(phone);
+        if (user == null) {
+            return Result.error(1006, "该手机号未注册");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userMapper.updateById(user);
+
+        // 使用后删除验证码
+        stringRedisTemplate.delete(codeKey);
+
+        return Result.success("密码重置成功", null);
     }
 
     // 内部类：注册响应

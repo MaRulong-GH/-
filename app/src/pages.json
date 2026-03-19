@@ -25,6 +25,14 @@
       }
     },
     {
+      "path": "pages/password/reset",
+      "style": {
+        "navigationBarTitleText": "重置密码",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/search/search",
       "style": {
         "navigationBarTitleText": "寻找主人",
@@ -57,6 +65,14 @@
       }
     },
     {
+      "path": "pages/dog/edit",
+      "style": {
+        "navigationBarTitleText": "编辑宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/dog/register",
       "style": {
         "navigationBarTitleText": "注册识别",
@@ -71,6 +87,14 @@
         "navigationBarBackgroundColor": "#000000",
         "navigationBarTextStyle": "white",
         "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/stray/list",
+      "style": {
+        "navigationBarTitleText": "流浪宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
       }
     },
     {

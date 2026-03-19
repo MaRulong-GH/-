@@ -90,6 +90,11 @@ const routes: RouteRecordRaw[] = [
             component: () => import('../views/admin/UserManagement.vue')
           },
           {
+            path: 'dogs',
+            name: 'AdminDogs',
+            component: () => import('../views/admin/DogManagement.vue')
+          },
+          {
             path: 'ai-test',
             name: 'AdminAiTest',
             component: () => import('../views/admin/AiTest.vue')
@@ -98,6 +103,11 @@ const routes: RouteRecordRaw[] = [
             path: 'dog-registration',
             name: 'AdminDogRegistration',
             component: () => import('../views/admin/DogRegistration.vue')
+          },
+          {
+            path: 'dog-breeds',
+            name: 'AdminDogBreeds',
+            component: () => import('../views/admin/DogBreedManagement.vue')
           }
         ]
       }

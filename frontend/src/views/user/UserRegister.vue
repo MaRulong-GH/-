@@ -17,7 +17,16 @@
         <el-form-item prop="username">
           <el-input
             v-model="form.username"
-            placeholder="请输入用户名（3-20个字符）"
+            placeholder="请输入用户名（英文/数字/下划线，3-20位）"
+            prefix-icon="User"
+            clearable
+            @input="onUsernameInput"
+          />
+        </el-form-item>
+        <el-form-item prop="nickname">
+          <el-input
+            v-model="form.nickname"
+            placeholder="请输入昵称（选填，用于展示）"
             prefix-icon="User"
             clearable
           />
@@ -51,7 +60,7 @@
         <el-form-item prop="phone">
           <el-input
             v-model="form.phone"
-            placeholder="请输入手机号（可选）"
+            placeholder="请输入手机号（必填）"
             prefix-icon="Phone"
             clearable
           />
@@ -140,6 +149,7 @@ const locating = ref(false)
 
 const form = reactive({
   username: '',
+  nickname: '',
   password: '',
   confirmPassword: '',
   email: '',
@@ -148,6 +158,10 @@ const form = reactive({
   longitude: null as number | null,
   address: ''
 })
+
+const onUsernameInput = () => {
+  form.username = form.username.replace(/[^a-zA-Z0-9_]/g, '')
+}
 
 const validateConfirmPassword = (rule: any, value: any, callback: any) => {
   if (value !== form.password) {
@@ -160,7 +174,8 @@ const validateConfirmPassword = (rule: any, value: any, callback: any) => {
 const rules: FormRules = {
   username: [
     { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 3, max: 20, message: '用户名长度在3-20个字符之间', trigger: 'blur' }
+    { min: 3, max: 20, message: '用户名长度在3-20个字符之间', trigger: 'blur' },
+    { pattern: /^[a-zA-Z0-9_]+$/, message: '用户名只能包含英文字母、数字和下划线', trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
@@ -174,6 +189,7 @@ const rules: FormRules = {
     { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
   ],
   phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
     { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
   ]
 }
@@ -240,9 +256,10 @@ const handleRegister = async () => {
       try {
         const result = await userStore.handleRegister({
           username: form.username,
+          nickname: form.nickname || undefined,
           password: form.password,
           email: form.email || undefined,
-          phone: form.phone || undefined,
+          phone: form.phone,
           latitude: form.latitude || undefined,
           longitude: form.longitude || undefined,
           address: form.address || undefined

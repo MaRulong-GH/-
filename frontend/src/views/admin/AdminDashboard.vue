@@ -23,7 +23,7 @@
             <el-menu-item index="/admin/dashboard/users">
               <span>👥 用户管理</span>
             </el-menu-item>
-            <el-menu-item index="/admin/dogs">
+            <el-menu-item index="/admin/dashboard/dogs">
               <span>🐕 犬只管理</span>
             </el-menu-item>
             <el-menu-item index="/admin/statistics">
@@ -35,9 +35,14 @@
             <el-menu-item index="/admin/dashboard/dog-registration">
               <span>🐕 犬只注册</span>
             </el-menu-item>
-            <el-menu-item index="/admin/settings">
-              <span>⚙️ 系统设置</span>
-            </el-menu-item>
+            <el-sub-menu index="settings">
+              <template #title>
+                <span>⚙️ 系统设置</span>
+              </template>
+              <el-menu-item index="/admin/dashboard/dog-breeds">
+                <span>🐶 宠物犬品种</span>
+              </el-menu-item>
+            </el-sub-menu>
           </el-menu>
         </el-aside>
         <el-main class="admin-main">

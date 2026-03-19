@@ -1,4 +1,5 @@
 import request from './request'
+import type { PageResult } from './user'
 
 export interface MyDog {
   id: number
@@ -14,8 +15,13 @@ export interface MyDog {
   updatedAt?: string
 }
 
-export const getMyDogs = () => {
-  return request.get<MyDog[]>('/user/dogs')
+export interface MyDogQueryParams {
+  page?: number
+  size?: number
+}
+
+export const getMyDogs = (params: MyDogQueryParams) => {
+  return request.get<PageResult<MyDog>>('/user/dogs', { params })
 }
 
 export const deleteMyDog = (dogId: number) => {

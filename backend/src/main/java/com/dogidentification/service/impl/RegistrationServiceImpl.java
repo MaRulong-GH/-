@@ -76,9 +76,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             Registration registration = new Registration();
             registration.setDogId(dog.getId());
             registration.setRegistrationType("IMAGE");
-            // 设置向量类型：NOSE(鼻纹/正面照) 或 BODY(全身照)
+            // 设置向量类型：FRONT(正面照), SIDE(侧面照), NOSE(鼻纹照)
             String vectorType = request.getVectorType();
-            registration.setVectorType(vectorType != null ? vectorType : "BODY");
+            registration.setVectorType(vectorType != null ? vectorType : "FRONT");
             registration.setFilePath(filePath);
             // DB file_type 为 VARCHAR(20)，只存 MIME 子类型或截断
             registration.setFileType(truncateFileType(file.getContentType(), 20));
@@ -133,8 +133,83 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     @Transactional
     public Result<RegistrationResponse> registerDogWithMultiImages(DogRegistrationRequest request, Long userId) {
-        // TODO: 实现多图注册
-        return Result.error(501, "多图注册功能待实现");
+        return Result.error(501, "请使用多图接口并传入 files 与 vectorTypes");
+    }
+
+    @Override
+    @Transactional
+    public Result<RegistrationResponse> registerDogWithMultiImages(String name, String breed, String color, String gender, String birthDate, String description, String status, Double latitude, Double longitude, String address, MultipartFile[] files, String[] vectorTypes, Long userId) {
+        if (files == null || files.length == 0 || vectorTypes == null || vectorTypes.length != files.length) {
+            return Result.error(400, "请上传至少一张照片，且每张照片需指定向量类型");
+        }
+        long startTime = System.currentTimeMillis();
+        try {
+            DogRegistrationRequest req = new DogRegistrationRequest();
+            req.setName(name);
+            req.setBreed(breed);
+            req.setColor(color);
+            req.setGender(gender != null ? gender : "UNKNOWN");
+            req.setBirthDate(birthDate);
+            req.setDescription(description);
+            req.setStatus(status);
+            req.setLatitude(latitude);
+            req.setLongitude(longitude);
+            req.setAddress(address);
+
+            Dog dog = createDog(req, userId);
+            dogMapper.insert(dog);
+            log.info("犬只档案创建成功: dogId={}", dog.getId());
+
+            RegistrationResponse lastResponse = null;
+            for (int i = 0; i < files.length; i++) {
+                MultipartFile file = files[i];
+                if (file == null || file.isEmpty()) continue;
+                String vt = i < vectorTypes.length ? vectorTypes[i] : "FRONT";
+                if (vt == null || vt.isEmpty()) vt = "FRONT";
+
+                String filePath = saveFile(file, userId);
+                Registration registration = new Registration();
+                registration.setDogId(dog.getId());
+                registration.setRegistrationType("IMAGE");
+                registration.setVectorType(vt);
+                registration.setFilePath(filePath);
+                registration.setFileType(truncateFileType(file.getContentType(), 20));
+                registration.setFileSize(file.getSize());
+                registration.setFrameCount(1);
+                registration.setStatus("PROCESSING");
+                registration.setFeatureDim(512);
+                registration.setCreatedAt(LocalDateTime.now());
+                registration.setUpdatedAt(LocalDateTime.now());
+                registrationMapper.insert(registration);
+
+                List<Double> features = aiService.extractFeatures(file);
+                String vectorId = saveVectorToMilvus(features, registration.getId(), dog.getId());
+                registration.setVectorId(vectorId);
+                registration.setStatus("SUCCESS");
+                registration.setProcessingTime((int) (System.currentTimeMillis() - startTime));
+                registration.setUpdatedAt(LocalDateTime.now());
+                registrationMapper.updateById(registration);
+
+                lastResponse = new RegistrationResponse();
+                lastResponse.setRegistrationId(registration.getId());
+                lastResponse.setDogId(dog.getId());
+                lastResponse.setDogName(dog.getName());
+                lastResponse.setRegistrationType(registration.getRegistrationType());
+                lastResponse.setStatus(registration.getStatus());
+                lastResponse.setVectorId(vectorId);
+                lastResponse.setFeatureDim(registration.getFeatureDim());
+                lastResponse.setProcessingTime(registration.getProcessingTime());
+                lastResponse.setCreatedAt(registration.getCreatedAt());
+            }
+
+            if (lastResponse == null) {
+                return Result.error(400, "未上传有效图片");
+            }
+            return Result.success("注册成功", lastResponse);
+        } catch (Exception e) {
+            log.error("多图注册失败", e);
+            return Result.error(500, "注册失败: " + e.getMessage());
+        }
     }
 
     /**
@@ -193,7 +268,12 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         
         dog.setDescription(request.getDescription());
-        dog.setStatus("ACTIVE");
+        dog.setLatitude(request.getLatitude());
+        dog.setLongitude(request.getLongitude());
+        dog.setAddress(request.getAddress());
+        String status = request.getStatus();
+        dog.setStatus(status != null && !status.isBlank() ? status : "ACTIVE");
+        dog.setRegistrationType("USER");
         dog.setCreatedAt(LocalDateTime.now());
         dog.setUpdatedAt(LocalDateTime.now());
         

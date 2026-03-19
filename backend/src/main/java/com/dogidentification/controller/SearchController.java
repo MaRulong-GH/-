@@ -4,12 +4,15 @@ import com.dogidentification.common.Result;
 import com.dogidentification.dto.FindOwnerResult;
 import com.dogidentification.entity.Dog;
 import com.dogidentification.entity.Registration;
+import com.dogidentification.entity.SearchRecord;
 import com.dogidentification.entity.User;
 import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.mapper.UserMapper;
 import com.dogidentification.service.AiService;
 import com.dogidentification.service.FileUrlService;
+import com.dogidentification.service.MinioService;
+import com.dogidentification.service.SearchRecordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +25,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /**
@@ -40,6 +45,8 @@ public class SearchController {
     private final RegistrationMapper registrationMapper;
     private final UserMapper userMapper;
     private final FileUrlService fileUrlService;
+    private final MinioService minioService;
+    private final SearchRecordService searchRecordService;
 
     @Value("${ai.service.url}")
     private String aiServiceUrl;
@@ -48,7 +55,12 @@ public class SearchController {
 
     @Operation(summary = "上传狗狗图片搜索主人", description = "路人上传流浪狗照片，返回相似狗及主人信息")
     @PostMapping("/dog/image")
-    public Result<?> searchDogByImage(@RequestParam("file") MultipartFile file) {
+    public Result<?> searchDogByImage(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "latitude", required = false) Double latitude,
+            @RequestParam(value = "longitude", required = false) Double longitude,
+            @RequestParam(value = "address", required = false) String address
+    ) {
         try {
             if (file == null || file.isEmpty()) {
                 return Result.error(400, "文件不能为空");
@@ -94,9 +106,6 @@ public class SearchController {
 
             List<Map<String, Object>> results =
                     (List<Map<String, Object>>) data.getOrDefault("results", Collections.emptyList());
-            if (results.isEmpty()) {
-                return Result.success("未找到匹配的犬只", Collections.emptyMap());
-            }
 
             // 3. 解析搜索结果，收集 registrationId 和 dogId
             List<Long> registrationIds = results.stream()
@@ -152,6 +161,7 @@ public class SearchController {
                 item.setDogName(dog.getName());
                 item.setBreed(dog.getBreed());
                 item.setColor(dog.getColor());
+                item.setDogAddress(dog.getAddress());
                 item.setStatus(dog.getStatus());
                 if (registration != null) {
                     // 转换为完整URL
@@ -164,29 +174,199 @@ public class SearchController {
                     item.setOwnerName(owner.getUsername());
                     item.setOwnerPhone(owner.getPhone());
                     item.setOwnerEmail(owner.getEmail());
+                    item.setOwnerAddress(owner.getAddress());
                 }
 
                 finalResults.add(item);
             }
 
-            // 按相似度降序
-//            finalResults.sort(Comparator.comparing(FindOwnerResult::getSimilarity).reversed());
-            //过滤相似的大于0.9的，前5个
+            // 6. 判断最高相似度（基于原始结果，不过滤）
+            double maxSimilarity = finalResults.stream()
+                    .mapToDouble(FindOwnerResult::getSimilarity)
+                    .max().orElse(0.0);
+
+            // 7. 结果过滤与排序：相似度 > 0.5 的前 5 条
             finalResults = finalResults.stream()
-                    .filter(result -> result.getSimilarity() > 0.5)  // 过滤相似度大于 0.9 的结果
-                    .sorted(Comparator.comparing(FindOwnerResult::getSimilarity).reversed())  // 按相似度降序排序
-                    .limit(5)  // 只保留前 5 个结果
-                    .collect(Collectors.toList());  // 收集为新的列表
+                    .filter(result -> result.getSimilarity() > 0.5)
+                    .sorted(Comparator.comparing(FindOwnerResult::getSimilarity).reversed())
+                    .limit(5)
+                    .collect(Collectors.toList());
+
+            // 8. 保存搜索记录
+            saveSearchRecord(file, finalResults, latitude, longitude, address);
 
             Map<String, Object> respData = new HashMap<>();
             respData.put("results", finalResults);
             respData.put("count", finalResults.size());
 
-            return Result.success("搜索成功", respData);
+            // 9. 无匹配或最高匹配度 < 50%，自动注册为流浪宠物
+            if (maxSimilarity < 0.5) {
+                Map<String, Object> strayInfo = autoRegisterStrayDog(file, features, latitude, longitude, address);
+                respData.put("strayRegistered", true);
+                respData.put("strayDog", strayInfo);
+                return Result.success("未找到匹配的犬只，已自动登记为流浪宠物", respData);
+            }
+
+            String msg = finalResults.isEmpty() ? "未找到匹配的犬只" : "搜索成功";
+            return Result.success(msg, respData);
         } catch (Exception e) {
             log.error("寻找主人搜索失败", e);
+            saveFailedSearchRecord(file, latitude, longitude, address);
             return Result.error(500, "搜索失败: " + e.getMessage());
         }
+    }
+
+    /**
+     * 自动注册流浪宠物：创建 Dog + Registration + 特征向量入库 Milvus
+     */
+    private Map<String, Object> autoRegisterStrayDog(MultipartFile file, List<Double> features,
+                                                      Double latitude, Double longitude, String address) {
+        try {
+            String randomCode = generateRandomCode(6);
+            String strayName = "流浪宠物" + randomCode;
+
+            Dog dog = new Dog();
+            dog.setName(strayName);
+            dog.setBreed("未知");
+            dog.setColor("未知");
+            dog.setGender("UNKNOWN");
+            dog.setDescription("路人拍照寻主时系统自动登记");
+            dog.setLatitude(latitude);
+            dog.setLongitude(longitude);
+            dog.setAddress(address);
+            dog.setStatus("STRAY");
+            dog.setRegistrationType("STRANGER");
+            dog.setCreatedAt(LocalDateTime.now());
+            dog.setUpdatedAt(LocalDateTime.now());
+            dogMapper.insert(dog);
+            log.info("流浪宠物自动登记: dogId={}, name={}", dog.getId(), strayName);
+
+            String filePath = minioService.isEnabled()
+                    ? minioService.uploadFile(file, "stray/" + UUID.randomUUID() + getExtension(file))
+                    : null;
+
+            Registration registration = new Registration();
+            registration.setDogId(dog.getId());
+            registration.setRegistrationType("IMAGE");
+            registration.setVectorType("FRONT");
+            registration.setFilePath(filePath);
+            registration.setFileType(file.getContentType());
+            registration.setFileSize(file.getSize());
+            registration.setFrameCount(1);
+            registration.setStatus("PROCESSING");
+            registration.setFeatureDim(features.size());
+            registration.setCreatedAt(LocalDateTime.now());
+            registration.setUpdatedAt(LocalDateTime.now());
+            registrationMapper.insert(registration);
+
+            String vectorId = saveVectorToMilvus(features, registration.getId(), dog.getId());
+            registration.setVectorId(vectorId);
+            registration.setStatus("SUCCESS");
+            registration.setUpdatedAt(LocalDateTime.now());
+            registrationMapper.updateById(registration);
+            log.info("流浪宠物特征入库完成: registrationId={}, vectorId={}", registration.getId(), vectorId);
+
+            Map<String, Object> info = new HashMap<>();
+            info.put("dogId", dog.getId());
+            info.put("dogName", strayName);
+            info.put("address", address);
+            return info;
+        } catch (Exception e) {
+            log.error("自动注册流浪宠物失败", e);
+            Map<String, Object> info = new HashMap<>();
+            info.put("error", "自动登记失败: " + e.getMessage());
+            return info;
+        }
+    }
+
+    private String saveVectorToMilvus(List<Double> features, Long registrationId, Long dogId) {
+        try {
+            String url = aiServiceUrl + "/milvus/insert";
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("vectors", List.of(features));
+            requestBody.put("registration_ids", List.of(registrationId.intValue()));
+            requestBody.put("dog_ids", List.of(dogId.intValue()));
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestBody, headers);
+
+            ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.POST, requestEntity, Map.class);
+            if (response.getStatusCode() == HttpStatus.OK) {
+                String vectorId = UUID.randomUUID().toString();
+                log.info("流浪宠物向量保存到Milvus成功: vectorId={}", vectorId);
+                return vectorId;
+            }
+        } catch (Exception e) {
+            log.error("流浪宠物向量保存Milvus失败", e);
+        }
+        return UUID.randomUUID().toString();
+    }
+
+    private static String generateRandomCode(int length) {
+        String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        StringBuilder sb = new StringBuilder(length);
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int i = 0; i < length; i++) {
+            sb.append(chars.charAt(random.nextInt(chars.length())));
+        }
+        return sb.toString();
+    }
+
+    private void saveSearchRecord(MultipartFile file, List<FindOwnerResult> results, Double latitude, Double longitude, String address) {
+        try {
+            SearchRecord record = new SearchRecord();
+
+            String imagePath = minioService.isEnabled()
+                    ? minioService.uploadFile(file, "search/" + UUID.randomUUID() + getExtension(file))
+                    : null;
+            record.setSearchImagePath(imagePath);
+            record.setSearchType("IMAGE");
+            record.setLatitude(latitude);
+            record.setLongitude(longitude);
+            record.setAddress(address);
+
+            if (results.isEmpty()) {
+                record.setResultCount(0);
+                record.setStatus("NO_MATCH");
+            } else {
+                record.setResultCount(results.size());
+                record.setStatus("SUCCESS");
+                FindOwnerResult top = results.get(0);
+                record.setTopSimilarity(top.getSimilarity());
+                record.setMatchedDogId(top.getDogId());
+                record.setMatchedDogName(top.getDogName());
+                record.setMatchedDogImage(top.getDogImagePath());
+                record.setMatchedOwnerName(top.getOwnerName());
+            }
+
+            searchRecordService.saveRecord(record);
+        } catch (Exception e) {
+            log.error("保存搜索记录失败", e);
+        }
+    }
+
+    private void saveFailedSearchRecord(MultipartFile file, Double latitude, Double longitude, String address) {
+        try {
+            SearchRecord record = new SearchRecord();
+            record.setSearchType("IMAGE");
+            record.setStatus("FAILED");
+            record.setResultCount(0);
+            record.setLatitude(latitude);
+            record.setLongitude(longitude);
+            record.setAddress(address);
+            searchRecordService.saveRecord(record);
+        } catch (Exception e) {
+            log.error("保存失败搜索记录失败", e);
+        }
+    }
+
+    private String getExtension(MultipartFile file) {
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename != null && originalFilename.contains(".")) {
+            return originalFilename.substring(originalFilename.lastIndexOf("."));
+        }
+        return ".jpg";
     }
 }
 

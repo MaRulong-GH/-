@@ -2,7 +2,7 @@
   <view class="page">
     <view class="header-card">
       <text class="header-title">为 {{ dogForm.name }} 注册识别特征</text>
-      <text class="header-desc">请拍摄两张照片：正面照（用于鼻纹识别）和全身照</text>
+      <text class="header-desc">请拍摄正面照和侧面照（必填），鼻纹照可选</text>
     </view>
 
     <!-- 照片上传区域 -->
@@ -11,55 +11,97 @@
       <view class="photo-item">
         <view class="photo-header">
           <text class="photo-title">正面照 <text class="required">*</text></text>
-          <text class="photo-desc">用于鼻纹识别，请确保面部清晰</text>
+          <text class="photo-desc">面向镜头，确保五官清晰可见</text>
         </view>
-        <view class="photo-upload-area" @click="openCamera('face')">
-          <view v-if="!faceImage" class="upload-placeholder">
+        <view class="photo-upload-area" @click="openCamera('front')">
+          <view v-if="!frontImage" class="upload-placeholder">
             <view class="upload-icon">📷</view>
             <text class="upload-text">点击拍摄正面照</text>
             <text class="upload-hint">支持相机拍摄或相册选择</text>
           </view>
           <view v-else class="photo-preview">
-            <image :src="faceImage" mode="aspectFill" class="preview-image" />
+            <image :src="frontImage" mode="aspectFill" class="preview-image" />
+            <view class="quality-badge" :class="'quality-' + frontQuality.level" v-if="frontQuality.level">
+              <text class="quality-text">{{ frontQuality.label }}</text>
+            </view>
             <view class="preview-overlay">
-              <view class="preview-action" @click.stop="openCamera('face')">
+              <view class="preview-action" @click.stop="openCamera('front')">
                 <text class="action-icon">🔄</text>
                 <text class="action-text">重新拍摄</text>
               </view>
             </view>
           </view>
         </view>
+        <text class="quality-hint" v-if="frontQuality.level === 'bad'">{{ frontQuality.hint }}</text>
       </view>
 
-      <!-- 全身照 -->
+      <!-- 侧面照 -->
       <view class="photo-item">
         <view class="photo-header">
-          <text class="photo-title">全身照 <text class="required">*</text></text>
-          <text class="photo-desc">用于特征识别，请确保狗狗完整入镜</text>
+          <text class="photo-title">侧面照 <text class="required">*</text></text>
+          <text class="photo-desc">拍摄狗狗侧面，展示体型轮廓</text>
         </view>
-        <view class="photo-upload-area" @click="openCamera('body')">
-          <view v-if="!bodyImage" class="upload-placeholder">
+        <view class="photo-upload-area" @click="openCamera('side')">
+          <view v-if="!sideImage" class="upload-placeholder">
             <view class="upload-icon">📸</view>
-            <text class="upload-text">点击拍摄全身照</text>
+            <text class="upload-text">点击拍摄侧面照</text>
             <text class="upload-hint">支持相机拍摄或相册选择</text>
           </view>
           <view v-else class="photo-preview">
-            <image :src="bodyImage" mode="aspectFill" class="preview-image" />
+            <image :src="sideImage" mode="aspectFill" class="preview-image" />
+            <view class="quality-badge" :class="'quality-' + sideQuality.level" v-if="sideQuality.level">
+              <text class="quality-text">{{ sideQuality.label }}</text>
+            </view>
             <view class="preview-overlay">
-              <view class="preview-action" @click.stop="openCamera('body')">
+              <view class="preview-action" @click.stop="openCamera('side')">
                 <text class="action-icon">🔄</text>
                 <text class="action-text">重新拍摄</text>
               </view>
             </view>
           </view>
         </view>
+        <text class="quality-hint" v-if="sideQuality.level === 'bad'">{{ sideQuality.hint }}</text>
+      </view>
+
+      <!-- 鼻纹照（选填） -->
+      <view class="photo-item">
+        <view class="photo-header">
+          <text class="photo-title">鼻纹照 <text class="optional-tag">选填</text></text>
+          <text class="photo-desc">近距离拍摄鼻部纹理</text>
+        </view>
+        <view class="photo-upload-area" @click="openCamera('nose')">
+          <view v-if="!noseImage" class="upload-placeholder nose-placeholder">
+            <view class="upload-icon">🔍</view>
+            <text class="upload-text">点击拍摄鼻纹照</text>
+            <text class="upload-hint">近距离拍摄鼻部，非必填</text>
+          </view>
+          <view v-else class="photo-preview">
+            <image :src="noseImage" mode="aspectFill" class="preview-image" />
+            <view class="quality-badge" :class="'quality-' + noseQuality.level" v-if="noseQuality.level">
+              <text class="quality-text">{{ noseQuality.label }}</text>
+            </view>
+            <view class="preview-overlay">
+              <view class="preview-actions-row">
+                <view class="preview-action" @click.stop="openCamera('nose')">
+                  <text class="action-icon">🔄</text>
+                  <text class="action-text">重拍</text>
+                </view>
+                <view class="preview-action delete-action" @click.stop="clearNoseImage">
+                  <text class="action-icon">🗑️</text>
+                  <text class="action-text">删除</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+        <text class="quality-hint" v-if="noseQuality.level === 'bad'">{{ noseQuality.hint }}</text>
       </view>
     </view>
 
     <!-- 提交按钮 -->
-    <button 
-      class="btn-primary submit-btn" 
-      @click="handleSubmit" 
+    <button
+      class="btn-primary submit-btn"
+      @click="handleSubmit"
       :loading="submitting"
       :disabled="!canSubmit"
     >
@@ -68,10 +110,11 @@
 
     <view class="tips">
       <text class="tips-title">📌 拍摄建议</text>
-      <text class="tips-item">• 确保光线充足，画面清晰</text>
-      <text class="tips-item">• 尽量拍摄宠物正面和侧面</text>
-      <text class="tips-item">• 避免遮挡宠物面部特征</text>
-      <text class="tips-item">• 多角度拍摄可提高识别准确率</text>
+      <text class="tips-item">• 确保光线充足，画面清晰不模糊</text>
+      <text class="tips-item">• 正面照：狗狗面向镜头，五官清晰</text>
+      <text class="tips-item">• 侧面照：展示体型轮廓和毛色特征</text>
+      <text class="tips-item">• 鼻纹照：近距离拍摄鼻部纹理（可选）</text>
+      <text class="tips-item">• 系统会自动检测照片清晰度</text>
     </view>
   </view>
 </template>
@@ -80,14 +123,19 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { registerWithMultiImage } from '../../api/dog'
+import { checkImageQuality, type QualityResult } from '../../utils/imageQuality'
 
 interface DogForm {
   name: string
   breed: string
   color: string
   gender: string
+  status?: string
   birthDate: string
   description: string
+  latitude?: number | null
+  longitude?: number | null
+  address?: string
 }
 
 const dogForm = reactive<DogForm>({
@@ -95,121 +143,111 @@ const dogForm = reactive<DogForm>({
   breed: '',
   color: '',
   gender: '',
+  status: 'ACTIVE',
   birthDate: '',
   description: ''
 })
 
 const submitting = ref(false)
-const faceImage = ref('') // 正面照
-const bodyImage = ref('') // 全身照
+const frontImage = ref('')
+const sideImage = ref('')
+const noseImage = ref('')
+
+const frontQuality = reactive<QualityResult>({ level: '', label: '', hint: '' })
+const sideQuality = reactive<QualityResult>({ level: '', label: '', hint: '' })
+const noseQuality = reactive<QualityResult>({ level: '', label: '', hint: '' })
 
 const canSubmit = computed(() => {
-  return !!faceImage.value && !!bodyImage.value
+  const frontOk = !!frontImage.value && frontQuality.level !== 'bad'
+  const sideOk = !!sideImage.value && sideQuality.level !== 'bad'
+  return frontOk && sideOk
 })
 
-// 打开相机或选择图片
-const openCamera = (mode: 'face' | 'body') => {
+const openCamera = (mode: 'front' | 'side' | 'nose') => {
   uni.showActionSheet({
     itemList: ['拍摄照片', '从相册选择'],
     success: (res) => {
       if (res.tapIndex === 0) {
-        // 拍摄照片 - 跳转到相机页面
-        uni.navigateTo({
-          url: `/pages/dog/camera?mode=${mode}`
-        })
+        uni.navigateTo({ url: `/pages/dog/camera?mode=${mode}` })
       } else if (res.tapIndex === 1) {
-        // 从相册选择
         chooseFromAlbum(mode)
       }
     }
   })
 }
 
-// 从相册选择
-const chooseFromAlbum = (mode: 'face' | 'body') => {
+const chooseFromAlbum = (mode: 'front' | 'side' | 'nose') => {
   uni.chooseImage({
     count: 1,
     sizeType: ['compressed'],
     sourceType: ['album'],
     success: (res) => {
-      if (mode === 'face') {
-        faceImage.value = res.tempFilePaths[0]
-      } else {
-        bodyImage.value = res.tempFilePaths[0]
-      }
+      applyImage(mode, res.tempFilePaths[0])
     }
   })
 }
 
-// 监听相机拍照结果
-const handleCameraResult = (data: { mode: string; imagePath: string }) => {
-  if (data.mode === 'face') {
-    faceImage.value = data.imagePath
-  } else if (data.mode === 'body') {
-    bodyImage.value = data.imagePath
+const applyImage = async (mode: string, imagePath: string) => {
+  if (mode === 'front') {
+    frontImage.value = imagePath
+    Object.assign(frontQuality, await checkImageQuality(imagePath))
+  } else if (mode === 'side') {
+    sideImage.value = imagePath
+    Object.assign(sideQuality, await checkImageQuality(imagePath))
+  } else if (mode === 'nose') {
+    noseImage.value = imagePath
+    Object.assign(noseQuality, await checkImageQuality(imagePath))
   }
 }
 
-// 提交注册
+const clearNoseImage = () => {
+  noseImage.value = ''
+  Object.assign(noseQuality, { level: '', label: '', hint: '' })
+}
+
+const handleCameraResult = (data: { mode: string; imagePath: string }) => {
+  applyImage(data.mode, data.imagePath)
+}
+
 const handleSubmit = async () => {
   if (!canSubmit.value) {
-    uni.showToast({ 
-      title: '请完成两张照片的拍摄', 
-      icon: 'none' 
-    })
+    uni.showToast({ title: '请先完成正面照和侧面照的拍摄', icon: 'none' })
     return
   }
 
   submitting.value = true
   try {
-    // 构建图片数组，包含 vectorType
-    const images: Array<{ filePath: string; vectorType: 'NOSE' | 'BODY' }> = [
-      { filePath: faceImage.value, vectorType: 'NOSE' },   // 正面照 -> 鼻纹
-      { filePath: bodyImage.value, vectorType: 'BODY' }    // 全身照 -> 全身
+    const images: Array<{ filePath: string; vectorType: 'FRONT' | 'SIDE' | 'NOSE' }> = [
+      { filePath: frontImage.value, vectorType: 'FRONT' },
+      { filePath: sideImage.value, vectorType: 'SIDE' }
     ]
-    
-    // 循环调用单图注册接口
+    if (noseImage.value) {
+      images.push({ filePath: noseImage.value, vectorType: 'NOSE' })
+    }
+
     await registerWithMultiImage(dogForm, images)
 
-    // 显示成功提示
-    uni.showToast({ 
-      title: '注册成功！', 
-      icon: 'success',
-      duration: 2000
-    })
-    
+    uni.showToast({ title: '注册成功！', icon: 'success', duration: 2000 })
     setTimeout(() => {
-      // 跳转到宠物列表
       uni.switchTab({ url: '/pages/dog/list' })
     }, 2000)
   } catch (error: any) {
     console.error('注册失败', error)
-    // 显示错误提示
-    uni.showToast({ 
-      title: error?.message || '注册失败，请重试', 
-      icon: 'none',
-      duration: 2000
-    })
+    uni.showToast({ title: error?.message || '注册失败，请重试', icon: 'none', duration: 2000 })
   } finally {
     submitting.value = false
   }
 }
 
 onMounted(() => {
-  // 监听相机拍照事件（使用全局事件总线）
   uni.$on('cameraCapture', handleCameraResult)
 })
 
 onUnmounted(() => {
-  // 移除事件监听
   uni.$off('cameraCapture', handleCameraResult)
 })
 
-// 页面显示时也监听（处理从相机页面返回的情况）
-onShow(() => {
-  // 检查是否有待处理的相机结果（通过全局事件）
-  // 这个会在相机页面返回时触发
-})
+onShow(() => {})
 
 onLoad((options) => {
   if (options?.formData) {
@@ -283,6 +321,17 @@ onLoad((options) => {
   font-size: 24rpx;
 }
 
+.optional-tag {
+  display: inline-block;
+  font-size: 22rpx;
+  color: #3b82f6;
+  background: #eff6ff;
+  padding: 2rpx 14rpx;
+  border-radius: 8rpx;
+  font-weight: normal;
+  margin-left: 8rpx;
+}
+
 .photo-desc {
   font-size: 24rpx;
   color: #666666;
@@ -290,11 +339,16 @@ onLoad((options) => {
 
 .photo-upload-area {
   position: relative;
-  min-height: 400rpx;
+  min-height: 360rpx;
   border: 4rpx dashed #d1d5db;
   border-radius: 16rpx;
   background: #f9fafb;
   overflow: hidden;
+}
+
+.nose-placeholder {
+  background: #fefce8;
+  border-color: #fde68a;
 }
 
 .upload-placeholder {
@@ -302,7 +356,7 @@ onLoad((options) => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 400rpx;
+  min-height: 360rpx;
   padding: 40rpx;
 }
 
@@ -325,13 +379,49 @@ onLoad((options) => {
 .photo-preview {
   position: relative;
   width: 100%;
-  height: 400rpx;
+  height: 360rpx;
 }
 
 .preview-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* 清晰度徽标 */
+.quality-badge {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  padding: 6rpx 20rpx;
+  border-radius: 20rpx;
+  z-index: 5;
+}
+
+.quality-good {
+  background: rgba(16, 185, 129, 0.9);
+}
+
+.quality-ok {
+  background: rgba(245, 158, 11, 0.9);
+}
+
+.quality-bad {
+  background: rgba(239, 68, 68, 0.9);
+}
+
+.quality-text {
+  font-size: 22rpx;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.quality-hint {
+  display: block;
+  font-size: 22rpx;
+  color: #ef4444;
+  margin-top: 12rpx;
+  padding-left: 8rpx;
 }
 
 .preview-overlay {
@@ -352,6 +442,11 @@ onLoad((options) => {
   opacity: 1;
 }
 
+.preview-actions-row {
+  display: flex;
+  gap: 40rpx;
+}
+
 .preview-action {
   display: flex;
   flex-direction: column;
@@ -359,6 +454,10 @@ onLoad((options) => {
   padding: 20rpx 40rpx;
   background: rgba(255, 255, 255, 0.9);
   border-radius: 16rpx;
+}
+
+.delete-action {
+  background: rgba(254, 226, 226, 0.95);
 }
 
 .action-icon {
@@ -394,6 +493,7 @@ onLoad((options) => {
   background: #fffbeb;
   border-radius: 16rpx;
   padding: 24rpx;
+  margin-bottom: 60rpx;
 }
 
 .tips-title {

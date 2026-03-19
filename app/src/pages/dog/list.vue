@@ -73,15 +73,28 @@
     </view>
 
     <!-- 加载中 -->
-    <view class="loading-state" v-if="loading">
+    <view class="loading-state" v-if="loading && !dogs.length">
       <text class="loading-text">加载中...</text>
+    </view>
+
+    <!-- 分页：加载更多 / 没有更多 -->
+    <view class="pagination-footer" v-if="dogs.length > 0">
+      <view v-if="loadingMore" class="load-more">
+        <text class="load-more-text">加载中...</text>
+      </view>
+      <view v-else-if="hasMore" class="load-more load-more-btn" @click="loadMore">
+        <text class="load-more-text">加载更多</text>
+      </view>
+      <view v-else-if="total > 0" class="load-more no-more">
+        <text class="load-more-text">共 {{ total }} 只，没有更多了</text>
+      </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import { getMyDogs } from '../../api/dog'
 import { getImageUrl } from '../../utils/request'
 import { useUserStore } from '../../stores/user'
@@ -98,8 +111,13 @@ interface Dog {
   imagePath?: string
 }
 
+const PAGE_SIZE = 10
 const dogs = ref<Dog[]>([])
 const loading = ref(false)
+const loadingMore = ref(false)
+const page = ref(1)
+const total = ref(0)
+const hasMore = ref(true)
 
 // 检查登录状态
 const checkLogin = () => {
@@ -120,27 +138,58 @@ const checkLogin = () => {
   return true
 }
 
-// 加载宠物列表
+// 加载宠物列表（第一页，会清空列表）
 const loadDogs = async () => {
-  // 如果未登录，清除数据并返回
   if (!userStore.isLoggedIn) {
     dogs.value = []
     loading.value = false
     return
   }
-  
+  page.value = 1
+  hasMore.value = true
   loading.value = true
   try {
-    const res = await getMyDogs()
-    dogs.value = res.data || []
+    const res = await getMyDogs({ page: 1, size: PAGE_SIZE })
+    const data = res.data
+    if (data && typeof data === 'object' && Array.isArray(data.records)) {
+      dogs.value = data.records
+      total.value = data.total ?? 0
+      hasMore.value = dogs.value.length < total.value
+    } else {
+      dogs.value = []
+      total.value = 0
+      hasMore.value = false
+    }
   } catch (error) {
     console.error('加载失败', error)
-    // 如果请求失败（可能是401未授权），清除数据
-    if (error && typeof error === 'object' && 'code' in error && error.code === 401) {
+    if (error && typeof error === 'object' && 'code' in error && (error as any).code === 401) {
       dogs.value = []
     }
   } finally {
     loading.value = false
+  }
+}
+
+// 加载更多（下一页，追加到列表）
+const loadMore = async () => {
+  if (!userStore.isLoggedIn || !hasMore.value || loadingMore.value) return
+  loadingMore.value = true
+  try {
+    const nextPage = page.value + 1
+    const res = await getMyDogs({ page: nextPage, size: PAGE_SIZE })
+    const data = res.data
+    if (data && typeof data === 'object' && Array.isArray(data.records)) {
+      dogs.value = dogs.value.concat(data.records)
+      total.value = data.total ?? total.value
+      page.value = nextPage
+      hasMore.value = dogs.value.length < total.value
+    } else {
+      hasMore.value = false
+    }
+  } catch (error) {
+    console.error('加载更多失败', error)
+  } finally {
+    loadingMore.value = false
   }
 }
 
@@ -159,7 +208,8 @@ const statusText = (status?: string) => {
   const map: Record<string, string> = {
     'ACTIVE': '正常',
     'LOST': '走失',
-    'FOUND': '已找回'
+    'FOUND': '已找回',
+    'STRAY': '流浪'
   }
   return map[status || 'ACTIVE'] || '正常'
 }
@@ -169,7 +219,8 @@ const statusClass = (status?: string) => {
   return {
     'status-active': status === 'ACTIVE' || !status,
     'status-lost': status === 'LOST',
-    'status-found': status === 'FOUND'
+    'status-found': status === 'FOUND',
+    'status-stray': status === 'STRAY'
   }
 }
 
@@ -199,13 +250,18 @@ onMounted(() => {
 })
 
 onShow(() => {
-  // 每次显示页面时检查登录状态
   if (!userStore.isLoggedIn) {
-    // 未登录时清除数据
     dogs.value = []
     return
   }
   loadDogs()
+})
+
+// 上拉触底时加载更多
+onReachBottom(() => {
+  if (hasMore.value && !loading.value && !loadingMore.value) {
+    loadMore()
+  }
 })
 </script>
 
@@ -304,9 +360,6 @@ onShow(() => {
   justify-content: center;
 }
 
-.info-section {
-  /* 单个信息区块 */
-}
 
 .section-title {
   font-size: 26rpx;
@@ -423,5 +476,33 @@ onShow(() => {
 .loading-text {
   font-size: 28rpx;
   color: #999999;
+}
+
+/* 分页底部 */
+.pagination-footer {
+  margin-top: 32rpx;
+  padding-bottom: 40rpx;
+}
+
+.load-more {
+  text-align: center;
+  padding: 24rpx 0;
+}
+
+.load-more-text {
+  font-size: 26rpx;
+  color: #999999;
+}
+
+.load-more-btn .load-more-text {
+  color: #3b82f6;
+}
+
+.load-more-btn:active {
+  opacity: 0.8;
+}
+
+.no-more .load-more-text {
+  color: #cccccc;
 }
 </style>

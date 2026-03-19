@@ -3,82 +3,245 @@
     <!-- 头部 Banner -->
     <view class="banner">
       <view class="banner-content">
-        <text class="banner-title">🐕 宠物犬识别</text>
+        <text class="banner-title">宠物犬识别</text>
         <text class="banner-desc">AI智能识别，帮助走失宠物回家</text>
       </view>
     </view>
 
-    <!-- 功能区 -->
-    <view class="feature-section">
-      <view class="feature-title">快捷功能</view>
-      <view class="feature-grid">
-        <view class="feature-item" @click="goToSearch">
-          <view class="feature-icon search-icon">🔍</view>
-          <text class="feature-name">寻找主人</text>
-          <text class="feature-desc">拍照识别走失宠物</text>
+    <view class="main-content">
+      <!-- 搜索记录轮播 -->
+      <view v-if="searchRecords.length" class="carousel-section">
+        <view class="section-header">
+          <text class="section-title">最新识别动态</text>
+          <text class="section-badge">{{ searchRecords.length }}条记录</text>
         </view>
-        
-        <view class="feature-item" @click="goToRegister">
-          <view class="feature-icon register-icon">📝</view>
-          <text class="feature-name">注册宠物</text>
-          <text class="feature-desc">录入宠物特征信息</text>
-        </view>
-        
-        <view class="feature-item" @click="goToMyDogs">
-          <view class="feature-icon dog-icon">🐶</view>
-          <text class="feature-name">我的宠物</text>
-          <text class="feature-desc">管理已注册宠物</text>
-        </view>
-        
-        <view class="feature-item" @click="goToProfile">
-          <view class="feature-icon user-icon">👤</view>
-          <text class="feature-name">个人中心</text>
-          <text class="feature-desc">账户设置与管理</text>
-        </view>
-      </view>
-    </view>
+        <swiper
+          class="record-swiper"
+          :autoplay="true"
+          :interval="3500"
+          :circular="true"
+          :indicator-dots="true"
+          indicator-color="rgba(59,130,246,0.2)"
+          indicator-active-color="#3b82f6"
+        >
+          <swiper-item v-for="record in searchRecords" :key="record.id">
+            <view class="record-card" @click="goToSearch">
+              <view class="record-images">
+                <view class="record-img-box">
+                  <image
+                    v-if="record.searchImagePath"
+                    :src="record.searchImagePath"
+                    mode="aspectFill"
+                    class="record-img"
+                  />
+                  <view v-else class="record-img-empty">
+                    <text class="empty-icon">📷</text>
+                  </view>
+                  <text class="img-label">搜索照片</text>
+                </view>
 
-    <!-- 使用说明 -->
-    <view class="guide-section">
-      <view class="guide-title">使用指南</view>
-      <view class="guide-list">
-        <view class="guide-item">
-          <view class="guide-step">1</view>
-          <view class="guide-content">
-            <text class="guide-item-title">注册账号</text>
-            <text class="guide-item-desc">创建个人账户，保护您的宠物信息</text>
+                <view class="record-arrow-box">
+                  <text class="record-arrow">→</text>
+                  <text
+                    class="record-similarity"
+                    :class="getSimilarityClass(record.topSimilarity)"
+                  >{{ formatSimilarity(record.topSimilarity) }}</text>
+                </view>
+
+                <view class="record-img-box">
+                  <image
+                    v-if="record.matchedDogImage"
+                    :src="record.matchedDogImage"
+                    mode="aspectFill"
+                    class="record-img"
+                  />
+                  <view v-else class="record-img-empty">
+                    <text class="empty-icon">🐕</text>
+                  </view>
+                  <text class="img-label">匹配结果</text>
+                </view>
+              </view>
+
+              <view class="record-detail">
+                <view v-if="record.status === 'SUCCESS'" class="record-info-row">
+                  <text class="record-dog-name">{{ record.matchedDogName || '未知犬只' }}</text>
+                  <text v-if="record.matchedOwnerName" class="record-owner">
+                    主人：{{ record.matchedOwnerName }}
+                  </text>
+                </view>
+                <view v-else class="record-info-row">
+                  <text class="record-no-match">暂未匹配到结果</text>
+                </view>
+                <text class="record-time">{{ formatTime(record.createdAt) }}</text>
+              </view>
+            </view>
+          </swiper-item>
+        </swiper>
+      </view>
+
+      <!-- 快捷功能 -->
+      <view class="feature-section">
+        <text class="section-title">快捷功能</text>
+        <view class="feature-grid">
+          <view class="feature-item" @click="goToSearch">
+            <view class="feature-icon search-icon">
+              <text class="icon-text">🔍</text>
+            </view>
+            <view class="feature-text">
+              <text class="feature-name">寻找主人</text>
+              <text class="feature-desc">拍照识别走失宠物</text>
+            </view>
           </view>
-        </view>
-        <view class="guide-item">
-          <view class="guide-step">2</view>
-          <view class="guide-content">
-            <text class="guide-item-title">添加宠物</text>
-            <text class="guide-item-desc">上传宠物照片或视频，完成特征录入</text>
+
+          <view class="feature-item" @click="goToRegister">
+            <view class="feature-icon register-icon">
+              <text class="icon-text">📝</text>
+            </view>
+            <view class="feature-text">
+              <text class="feature-name">注册宠物</text>
+              <text class="feature-desc">录入宠物特征信息</text>
+            </view>
           </view>
-        </view>
-        <view class="guide-item">
-          <view class="guide-step">3</view>
-          <view class="guide-content">
-            <text class="guide-item-title">智能识别</text>
-            <text class="guide-item-desc">发现走失宠物时，拍照即可查找主人</text>
+
+          <view class="feature-item" @click="goToMyDogs">
+            <view class="feature-icon dog-icon">
+              <text class="icon-text">🐶</text>
+            </view>
+            <view class="feature-text">
+              <text class="feature-name">我的宠物</text>
+              <text class="feature-desc">管理已注册宠物</text>
+            </view>
+          </view>
+
+          <view class="feature-item" @click="goToStray">
+            <view class="feature-icon stray-icon">
+              <text class="icon-text">🐾</text>
+            </view>
+            <view class="feature-text">
+              <text class="feature-name">流浪宠物</text>
+              <text class="feature-desc">查看附近流浪宠物</text>
+            </view>
+          </view>
+
+          <view class="feature-item" @click="goToProfile">
+            <view class="feature-icon user-icon">
+              <text class="icon-text">👤</text>
+            </view>
+            <view class="feature-text">
+              <text class="feature-name">个人中心</text>
+              <text class="feature-desc">账户设置与管理</text>
+            </view>
           </view>
         </view>
       </view>
+
+      <!-- 数据概括（风格与快捷功能一致） -->
+      <view class="summary-wrapper">
+        <text class="section-title">数据概括</text>
+        <view class="summary-grid">
+          <view class="summary-card users">
+            <view class="summary-icon">
+              <text class="icon-text">👥</text>
+            </view>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalUsers ?? '--' }}</text>
+              <text class="summary-label">总用户数</text>
+            </view>
+          </view>
+          <view class="summary-card dogs">
+            <view class="summary-icon">
+              <text class="icon-text">🐕</text>
+            </view>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalDogs ?? '--' }}</text>
+              <text class="summary-label">注册犬只</text>
+            </view>
+          </view>
+          <view class="summary-card search">
+            <view class="summary-icon">
+              <text class="icon-text">🔍</text>
+            </view>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalSearchRecords ?? '--' }}</text>
+              <text class="summary-label">累计搜索次数</text>
+            </view>
+          </view>
+          <view class="summary-card success">
+            <view class="summary-icon">
+              <text class="icon-text">✅</text>
+            </view>
+            <view class="summary-text">
+              <text class="summary-value">{{ overview?.totalMatchCount ?? '--' }}</text>
+              <text class="summary-label">成功匹配次数</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import { useUserStore } from '../../stores/user'
+import { getLatestSearchRecords, type SearchRecordItem } from '../../api/search'
+import { getStatisticsOverview, type StatisticsOverview } from '../../api/statistics'
 
 const userStore = useUserStore()
+const searchRecords = ref<SearchRecordItem[]>([])
+const overview = ref<StatisticsOverview>()
 
-// 跳转到搜索页面
+const fetchRecords = async () => {
+  try {
+    const res = await getLatestSearchRecords(5)
+    searchRecords.value = res.data || []
+  } catch {
+    searchRecords.value = []
+  }
+}
+
+const fetchOverview = async () => {
+  try {
+    const res = await getStatisticsOverview()
+    overview.value = res.data
+  } catch {
+    overview.value = undefined
+  }
+}
+
+const formatSimilarity = (sim?: number) => {
+  if (sim === undefined || sim === null) return '--'
+  return (sim * 100).toFixed(0) + '%'
+}
+
+const getSimilarityClass = (sim?: number) => {
+  if (!sim) return 'sim-low'
+  if (sim >= 0.9) return 'sim-high'
+  if (sim >= 0.7) return 'sim-mid'
+  return 'sim-low'
+}
+
+const formatTime = (dateStr?: string) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  const now = new Date()
+  const diffMs = now.getTime() - d.getTime()
+  const diffMin = Math.floor(diffMs / 60000)
+  if (diffMin < 1) return '刚刚'
+  if (diffMin < 60) return `${diffMin}分钟前`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return `${diffHour}小时前`
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay < 7) return `${diffDay}天前`
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 const goToSearch = () => {
   uni.switchTab({ url: '/pages/search/search' })
 }
 
-// 跳转到注册页面（需要登录）
 const goToRegister = () => {
   if (!userStore.isLoggedIn) {
     uni.showToast({ title: '请先登录', icon: 'none' })
@@ -90,7 +253,6 @@ const goToRegister = () => {
   uni.navigateTo({ url: '/pages/dog/add' })
 }
 
-// 跳转到我的宠物
 const goToMyDogs = () => {
   if (!userStore.isLoggedIn) {
     uni.showToast({ title: '请先登录', icon: 'none' })
@@ -102,22 +264,30 @@ const goToMyDogs = () => {
   uni.switchTab({ url: '/pages/dog/list' })
 }
 
-// 跳转到个人中心
+const goToStray = () => {
+  uni.navigateTo({ url: '/pages/stray/list' })
+}
+
 const goToProfile = () => {
   uni.switchTab({ url: '/pages/user/profile' })
 }
+
+onMounted(() => {
+  fetchRecords()
+  fetchOverview()
+})
 </script>
 
 <style scoped>
 .page {
   min-height: 100vh;
-  background: #f5f5f5;
+  background: #f0f2f5;
 }
 
-/* Banner样式 */
+/* Banner */
 .banner {
   background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-  padding: 60rpx 40rpx 80rpx;
+  padding: 50rpx 40rpx 70rpx;
   border-radius: 0 0 40rpx 40rpx;
 }
 
@@ -128,52 +298,281 @@ const goToProfile = () => {
 }
 
 .banner-title {
-  font-size: 48rpx;
+  font-size: 44rpx;
   font-weight: bold;
   color: #ffffff;
-  margin-bottom: 16rpx;
+  margin-bottom: 12rpx;
 }
 
 .banner-desc {
-  font-size: 28rpx;
+  font-size: 26rpx;
   color: rgba(255, 255, 255, 0.8);
 }
 
-/* 功能区样式 */
-.feature-section {
-  margin: -40rpx 30rpx 30rpx;
-  background: #ffffff;
-  border-radius: 20rpx;
-  padding: 30rpx;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.08);
+/* 主内容区域 */
+.main-content {
+  margin-top: -30rpx;
+  padding: 0 24rpx 40rpx;
+  position: relative;
+  z-index: 1;
 }
 
-.feature-title {
+/* 数据概括（与快捷功能风格一致） */
+.summary-wrapper {
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 28rpx;
+  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
+}
+
+.summary-wrapper .section-title {
+  margin-bottom: 24rpx;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20rpx;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx 20rpx;
+  background: #f8fafc;
+  border-radius: 16rpx;
+}
+
+.summary-icon {
+  width: 80rpx;
+  height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20rpx;
+}
+
+.summary-card.users .summary-icon {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+}
+
+.summary-card.dogs .summary-icon {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+}
+
+.summary-card.search .summary-icon {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+}
+
+.summary-card.success .summary-icon {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+}
+
+.summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.summary-value {
   font-size: 32rpx;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.summary-label {
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+/* 通用 Section */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.section-title {
+  font-size: 30rpx;
   font-weight: 600;
-  color: #333333;
-  margin-bottom: 30rpx;
+  color: #1f2937;
+}
+
+.section-badge {
+  font-size: 22rpx;
+  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.1);
+  padding: 4rpx 16rpx;
+  border-radius: 20rpx;
+}
+
+/* 轮播区域 */
+.carousel-section {
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
+}
+
+.record-swiper {
+  height: 300rpx;
+}
+
+.record-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  padding: 0 8rpx;
+}
+
+.record-images {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+}
+
+.record-img-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.record-img {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 16rpx;
+  background: #f3f4f6;
+}
+
+.record-img-empty {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 16rpx;
+  background: #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-icon {
+  font-size: 48rpx;
+  opacity: 0.4;
+}
+
+.img-label {
+  font-size: 20rpx;
+  color: #9ca3af;
+}
+
+.record-arrow-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  margin-bottom: 24rpx;
+}
+
+.record-arrow {
+  font-size: 40rpx;
+  color: #d1d5db;
+}
+
+.record-similarity {
+  font-size: 24rpx;
+  font-weight: 700;
+  padding: 2rpx 14rpx;
+  border-radius: 16rpx;
+}
+
+.sim-high {
+  color: #16a34a;
+  background: rgba(22, 163, 74, 0.1);
+}
+
+.sim-mid {
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.1);
+}
+
+.sim-low {
+  color: #9ca3af;
+  background: rgba(156, 163, 175, 0.1);
+}
+
+.record-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12rpx;
+}
+
+.record-info-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  flex: 1;
+}
+
+.record-dog-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.record-owner {
+  font-size: 22rpx;
+  color: #6b7280;
+}
+
+.record-no-match {
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+.record-time {
+  font-size: 20rpx;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+/* 快捷功能 */
+.feature-section {
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
+}
+
+.feature-section .section-title {
+  margin-bottom: 24rpx;
 }
 
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 24rpx;
+  gap: 20rpx;
 }
 
 .feature-item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 30rpx 20rpx;
+  gap: 20rpx;
+  padding: 24rpx 20rpx;
   background: #f8fafc;
   border-radius: 16rpx;
-  transition: all 0.3s;
+  transition: all 0.2s;
 }
 
 .feature-item:active {
-  transform: scale(0.98);
-  background: #f1f5f9;
+  transform: scale(0.97);
+  background: #eff6ff;
 }
 
 .feature-icon {
@@ -182,73 +581,86 @@ const goToProfile = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 40rpx;
   border-radius: 20rpx;
-  margin-bottom: 16rpx;
+  flex-shrink: 0;
+}
+
+.icon-text {
+  font-size: 36rpx;
 }
 
 .search-icon {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
 }
 
 .register-icon {
-  background: linear-gradient(135deg, #10b981, #059669);
+  background: linear-gradient(135deg, #34d399, #10b981);
 }
 
 .dog-icon {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  background: linear-gradient(135deg, #60a5fa, #3b82f6);
+}
+
+.stray-icon {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
 }
 
 .user-icon {
-  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+  background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+}
+
+.feature-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
 }
 
 .feature-name {
   font-size: 28rpx;
   font-weight: 600;
-  color: #333333;
-  margin-bottom: 8rpx;
+  color: #1f2937;
 }
 
 .feature-desc {
   font-size: 22rpx;
-  color: #999999;
+  color: #9ca3af;
 }
 
-/* 使用指南样式 */
+/* 使用指南 */
 .guide-section {
-  margin: 0 30rpx 30rpx;
   background: #ffffff;
   border-radius: 20rpx;
-  padding: 30rpx;
+  padding: 28rpx;
+  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
 }
 
-.guide-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #333333;
-  margin-bottom: 30rpx;
+.guide-section .section-title {
+  margin-bottom: 24rpx;
 }
 
 .guide-list {
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
+  gap: 20rpx;
 }
 
 .guide-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 20rpx;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f3f4f6;
+}
+
+.guide-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .guide-step {
   width: 48rpx;
   height: 48rpx;
   background: linear-gradient(135deg, #3b82f6, #2563eb);
-  color: #ffffff;
-  font-size: 24rpx;
-  font-weight: bold;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -256,21 +668,28 @@ const goToProfile = () => {
   flex-shrink: 0;
 }
 
+.step-num {
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: bold;
+}
+
 .guide-content {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
 }
 
 .guide-item-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: #333333;
-  display: block;
-  margin-bottom: 8rpx;
+  color: #1f2937;
 }
 
 .guide-item-desc {
   font-size: 24rpx;
-  color: #666666;
+  color: #6b7280;
   line-height: 1.5;
 }
 </style>

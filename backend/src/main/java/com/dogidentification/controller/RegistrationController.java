@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "犬只注册", description = "犬只注册接口")
 @RestController
@@ -49,17 +50,30 @@ public class RegistrationController {
         return registrationService.registerDogWithVideo(request, userId);
     }
 
-    @Operation(summary = "注册犬只（多图）", description = "上传多张图片注册犬只")
+    @Operation(summary = "注册犬只（多图）", description = "上传多张图片注册犬只，一只狗对应多条识别记录")
     @PostMapping("/dog/multi-image")
     public Result<RegistrationResponse> registerDogWithMultiImages(
-            @ModelAttribute DogRegistrationRequest request
+            @RequestParam String name,
+            @RequestParam(required = false) String breed,
+            @RequestParam(required = false) String color,
+            @RequestParam(required = false) String gender,
+            @RequestParam(required = false) String birthDate,
+            @RequestParam(required = false) String description,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) String address,
+            @RequestParam("files") MultipartFile[] files,
+            @RequestParam("vectorTypes") String[] vectorTypes
     ) {
         Long userId = getCurrentUserId();
         if (userId == null) {
             return Result.error(401, "未登录");
         }
-
-        return registrationService.registerDogWithMultiImages(request, userId);
+        if (files == null || files.length == 0 || vectorTypes == null || vectorTypes.length != files.length) {
+            return Result.error(400, "请上传至少一张照片，且每张照片需指定向量类型");
+        }
+        return registrationService.registerDogWithMultiImages(name, breed, color, gender, birthDate, description, status, latitude, longitude, address, files, vectorTypes, userId);
     }
 
     /**

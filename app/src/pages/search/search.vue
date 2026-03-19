@@ -7,12 +7,22 @@
       <text class="intro-desc">上传或拍摄走失宠物的照片，系统将自动识别并匹配已注册的宠物信息</text>
     </view>
 
+    <!-- 定位状态 -->
+    <view class="location-bar" v-if="locationText">
+      <text class="location-icon">📍</text>
+      <text class="location-text">{{ locationText }}</text>
+    </view>
+    <view class="location-bar locating" v-else-if="locating">
+      <text class="location-icon">📍</text>
+      <text class="location-text">正在获取位置信息...</text>
+    </view>
+
     <!-- 上传区域 -->
     <view class="upload-section">
       <view class="upload-area" @click="chooseImage" v-if="!selectedImage">
-        <view class="upload-icon">+</view>
-        <text class="upload-text">点击上传照片</text>
-        <text class="upload-hint">支持JPG、PNG格式</text>
+        <view class="upload-icon-big">📷</view>
+        <text class="upload-text">拍照或上传宠物照片</text>
+        <text class="upload-hint">支持 JPG、PNG 格式，拍摄越清晰匹配越精准</text>
       </view>
 
       <view class="preview-area" v-else>
@@ -80,11 +90,15 @@
                     {{ statusText(item.status) }}
                   </text>
                 </view>
+                <view class="info-item full-width" v-if="item.dogAddress">
+                  <text class="info-label">犬只地址</text>
+                  <text class="info-value">{{ item.dogAddress }}</text>
+                </view>
               </view>
             </view>
             
             <!-- 主人信息 -->
-            <view class="info-section" v-if="item.ownerName || item.ownerPhone || item.ownerEmail">
+            <view class="info-section" v-if="item.ownerName || item.ownerPhone || item.ownerEmail || item.ownerAddress">
               <view class="section-title">主人信息</view>
               <view class="info-grid">
                 <view class="info-item" v-if="item.ownerName">
@@ -99,6 +113,10 @@
                   <text class="info-label">邮箱</text>
                   <text class="info-value">{{ item.ownerEmail }}</text>
                 </view>
+                <view class="info-item full-width" v-if="item.ownerAddress">
+                  <text class="info-label">主人地址</text>
+                  <text class="info-value">{{ item.ownerAddress }}</text>
+                </view>
               </view>
             </view>
           </view>
@@ -106,8 +124,33 @@
       </view>
     </view>
 
-    <!-- 无结果提示 -->
-    <view class="no-result" v-if="searched && searchResults.length === 0">
+    <!-- 自动登记流浪宠物提示 -->
+    <view class="stray-registered" v-if="strayRegistered && strayDog">
+      <view class="stray-card">
+        <view class="stray-icon">🐾</view>
+        <text class="stray-title">已自动登记为流浪宠物</text>
+        <text class="stray-desc">
+          系统未找到高度匹配的宠物，已将该宠物自动登记入库，方便日后主人寻找。
+        </text>
+        <view class="stray-info">
+          <view class="stray-info-row">
+            <text class="stray-label">宠物编号</text>
+            <text class="stray-value">{{ strayDog.dogId }}</text>
+          </view>
+          <view class="stray-info-row">
+            <text class="stray-label">登记名称</text>
+            <text class="stray-value highlight">{{ strayDog.dogName }}</text>
+          </view>
+          <view class="stray-info-row" v-if="strayDog.address">
+            <text class="stray-label">发现地点</text>
+            <text class="stray-value">{{ strayDog.address }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 无结果提示（非自动登记的情况） -->
+    <view class="no-result" v-if="searched && searchResults.length === 0 && !strayRegistered">
       <view class="no-result-icon">😔</view>
       <text class="no-result-text">未找到匹配的宠物</text>
       <text class="no-result-hint">请尝试上传更清晰的照片</text>
@@ -116,11 +159,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { searchByImage } from '../../api/search'
 import { getImageUrl } from '../../utils/request'
+import { get } from '../../utils/request'
 
-// 后端 FindOwnerResult 返回的数据结构
 interface SearchResult {
   dogId: number
   dogName: string
@@ -129,28 +172,87 @@ interface SearchResult {
   status?: string
   dogImagePath?: string
   similarity: number
+  dogAddress?: string
   ownerId?: number
   ownerName?: string
   ownerPhone?: string
   ownerEmail?: string
+  ownerAddress?: string
 }
 
 const selectedImage = ref('')
 const searching = ref(false)
 const searched = ref(false)
 const searchResults = ref<SearchResult[]>([])
+const strayRegistered = ref(false)
+const strayDog = ref<{ dogId: number; dogName: string; address?: string } | null>(null)
 
-// 状态文本
+const locating = ref(false)
+const latitude = ref<number | null>(null)
+const longitude = ref<number | null>(null)
+const locationText = ref('')
+
+// 页面加载时自动获取位置
+onMounted(() => {
+  autoLocate()
+})
+
+const autoLocate = () => {
+  locating.value = true
+  uni.getLocation({
+    type: 'gcj02',
+    success: (pos) => {
+      latitude.value = pos.latitude
+      longitude.value = pos.longitude
+      reverseGeocode(pos.latitude, pos.longitude)
+    },
+    fail: () => {
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            latitude.value = pos.coords.latitude
+            longitude.value = pos.coords.longitude
+            reverseGeocode(pos.coords.latitude, pos.coords.longitude)
+          },
+          () => {
+            locating.value = false
+            locationText.value = ''
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        )
+      } else {
+        locating.value = false
+      }
+    }
+  })
+}
+
+const reverseGeocode = async (lat: number, lng: number) => {
+  try {
+    const res: any = await get('/geocode/reverse', { lat, lng }, { showLoading: false, showError: false })
+    if (res.data) {
+      const r = res.data
+      locationText.value = r.address || r.formatted_addresses?.recommend || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+    } else {
+      locationText.value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+    }
+  } catch {
+    locationText.value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+  } finally {
+    locating.value = false
+  }
+}
+
 const statusText = (status?: string) => {
   const map: Record<string, string> = {
     'ACTIVE': '正常',
     'LOST': '走失',
-    'FOUND': '已找回'
+    'FOUND': '已找回',
+    'STRAY': '流浪'
   }
   return map[status || 'ACTIVE'] || '正常'
 }
 
-// 选择图片
 const chooseImage = () => {
   uni.chooseImage({
     count: 1,
@@ -160,11 +262,12 @@ const chooseImage = () => {
       selectedImage.value = res.tempFilePaths[0]
       searched.value = false
       searchResults.value = []
+      strayRegistered.value = false
+      strayDog.value = null
     }
   })
 }
 
-// 开始搜索
 const startSearch = async () => {
   if (!selectedImage.value) {
     uni.showToast({ title: '请先选择图片', icon: 'none' })
@@ -173,15 +276,27 @@ const startSearch = async () => {
 
   searching.value = true
   searched.value = false
+  strayRegistered.value = false
+  strayDog.value = null
 
   try {
-    const res = await searchByImage(selectedImage.value, 10)
-    // 后端返回 { results: [...], count: number }
-    const results = res.data?.results || []
+    const res = await searchByImage(
+      selectedImage.value,
+      10,
+      latitude.value ?? undefined,
+      longitude.value ?? undefined,
+      locationText.value || undefined
+    )
+    const data = res.data || {}
+    const results = data.results || []
     searchResults.value = results
     searched.value = true
-    
-    if (searchResults.value.length > 0) {
+
+    if (data.strayRegistered && data.strayDog) {
+      strayRegistered.value = true
+      strayDog.value = data.strayDog
+      uni.showToast({ title: '已自动登记为流浪宠物', icon: 'none', duration: 2500 })
+    } else if (searchResults.value.length > 0) {
       uni.showToast({ title: `找到${searchResults.value.length}个匹配`, icon: 'success' })
     }
   } catch (error) {
@@ -242,6 +357,34 @@ const viewDetail = (item: SearchResult) => {
   line-height: 1.6;
 }
 
+/* 定位状态栏 */
+.location-bar {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 12rpx;
+  padding: 16rpx 24rpx;
+  margin-bottom: 20rpx;
+  gap: 10rpx;
+}
+
+.location-bar.locating {
+  opacity: 0.6;
+}
+
+.location-icon {
+  font-size: 28rpx;
+}
+
+.location-text {
+  font-size: 24rpx;
+  color: #666666;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 上传区域 */
 .upload-section {
   background: #ffffff;
@@ -256,14 +399,13 @@ const viewDetail = (item: SearchResult) => {
   align-items: center;
   justify-content: center;
   height: 400rpx;
-  border: 4rpx dashed #d1d5db;
+  border: 4rpx dashed #3b82f6;
   border-radius: 16rpx;
-  background: #f9fafb;
+  background: #f0f7ff;
 }
 
-.upload-icon {
+.upload-icon-big {
   font-size: 80rpx;
-  color: #9ca3af;
   margin-bottom: 16rpx;
 }
 
@@ -470,6 +612,76 @@ const viewDetail = (item: SearchResult) => {
 .info-value.status-FOUND {
   background: #dbeafe;
   color: #2563eb;
+}
+
+/* 流浪宠物自动登记卡片 */
+.stray-registered {
+  margin-bottom: 30rpx;
+}
+
+.stray-card {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border-radius: 20rpx;
+  padding: 40rpx;
+  text-align: center;
+  border: 2rpx solid #f59e0b;
+}
+
+.stray-icon {
+  font-size: 72rpx;
+  margin-bottom: 16rpx;
+}
+
+.stray-title {
+  display: block;
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #92400e;
+  margin-bottom: 16rpx;
+}
+
+.stray-desc {
+  display: block;
+  font-size: 26rpx;
+  color: #78350f;
+  line-height: 1.6;
+  margin-bottom: 24rpx;
+}
+
+.stray-info {
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 12rpx;
+  padding: 20rpx 24rpx;
+  text-align: left;
+}
+
+.stray-info-row {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 0;
+  border-bottom: 1rpx solid rgba(245, 158, 11, 0.2);
+}
+
+.stray-info-row:last-child {
+  border-bottom: none;
+}
+
+.stray-label {
+  font-size: 24rpx;
+  color: #92400e;
+  min-width: 140rpx;
+  flex-shrink: 0;
+}
+
+.stray-value {
+  font-size: 26rpx;
+  color: #78350f;
+  font-weight: 500;
+}
+
+.stray-value.highlight {
+  color: #d97706;
+  font-weight: bold;
 }
 
 /* 无结果 */

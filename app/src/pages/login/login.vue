@@ -8,12 +8,12 @@
 
     <view class="login-form">
       <view class="input-group">
-        <text class="input-label">用户名</text>
+        <text class="input-label">用户名 / 手机号</text>
         <input
           class="input-field"
           type="text"
           v-model="form.username"
-          placeholder="请输入用户名"
+          placeholder="请输入用户名或手机号"
           :maxlength="20"
         />
       </view>
@@ -42,6 +42,10 @@
       <button class="btn-register" @click="goToRegister">
         注册新账号
       </button>
+
+      <view class="extra-links">
+        <text class="forgot-text" @click="goToResetPassword">忘记密码？</text>
+      </view>
 
       <view class="register-link" @click="goToRegister">
         还没有账号？<text class="link-text">立即注册</text>
@@ -100,6 +104,10 @@ const handleLogin = async () => {
 // 跳转注册
 const goToRegister = () => {
   uni.navigateTo({ url: '/pages/register/register' })
+}
+
+const goToResetPassword = () => {
+  uni.navigateTo({ url: '/pages/password/reset' })
 }
 </script>
 
@@ -228,5 +236,15 @@ const goToRegister = () => {
 .link-text {
   color: #3b82f6;
   font-weight: 600;
+}
+
+.extra-links {
+  margin-top: 24rpx;
+  text-align: right;
+}
+
+.forgot-text {
+  font-size: 26rpx;
+  color: #3b82f6;
 }
 </style>

@@ -36,11 +36,13 @@
         <text class="menu-text">寻找主人</text>
         <text class="menu-arrow">›</text>
       </view>
-      <view class="menu-item" @click="changeLocation">
+      <view class="menu-item location-item" @click="changeLocation">
         <text class="menu-icon">📍</text>
-        <text class="menu-text">修改位置</text>
-        <text class="menu-value" v-if="userAddress">{{ userAddress }}</text>
-        <text class="menu-value" v-else>未设置</text>
+        <view class="location-main">
+          <text class="menu-text">修改位置</text>
+          <text class="menu-location-value" v-if="userAddress">{{ userAddress }}</text>
+          <text class="menu-location-value placeholder" v-else>未设置</text>
+        </view>
         <text class="menu-arrow">›</text>
       </view>
     </view>
@@ -254,6 +256,9 @@ onMounted(() => {
   color: rgba(255, 255, 255, 0.7);
   display: block;
   margin-top: 8rpx;
+  line-height: 1.45;
+  white-space: normal;
+  word-break: break-all;
 }
 
 /* 未登录 */
@@ -303,6 +308,10 @@ onMounted(() => {
   border-bottom: 2rpx solid #f5f5f5;
 }
 
+.location-item {
+  align-items: flex-start;
+}
+
 .menu-item:last-child {
   border-bottom: none;
 }
@@ -313,7 +322,6 @@ onMounted(() => {
 }
 
 .menu-text {
-  flex: 1;
   font-size: 30rpx;
   color: #333333;
 }
@@ -324,9 +332,33 @@ onMounted(() => {
   margin-right: 16rpx;
 }
 
+.location-main {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.menu-location-value {
+  font-size: 26rpx;
+  color: #999999;
+  line-height: 1.45;
+  white-space: normal;
+  word-break: break-all;
+}
+
+.menu-location-value.placeholder {
+  color: #bbbbbb;
+}
+
 .menu-arrow {
+  margin-left: auto;
   font-size: 32rpx;
   color: #cccccc;
+  flex-shrink: 0;
+  text-align: right;
 }
 
 /* 退出登录 */

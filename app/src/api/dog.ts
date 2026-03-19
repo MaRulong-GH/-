@@ -5,9 +5,18 @@
 import { get, post, put, del } from '../utils/request'
 import { uploadFile } from '../utils/request'
 
-// 获取我的犬只列表 - 对应后端 UserDogController /user/dogs
-export const getMyDogs = () => {
-  return get('/user/dogs')
+// 分页结果类型（与后端 Page 一致）
+export interface MyDogPageResult {
+  records: any[]
+  total: number
+  size: number
+  current: number
+  pages: number
+}
+
+// 获取我的犬只列表（分页）- 对应后端 UserDogController GET /user/dogs?page=&size=
+export const getMyDogs = (params?: { page?: number; size?: number }) => {
+  return get<MyDogPageResult>('/user/dogs', params, { showLoading: false })
 }
 
 // 获取犬只详情 - 需要在后端添加对应接口
@@ -46,6 +55,7 @@ export const registerWithImage = (data: {
   gender?: string
   birthDate?: string
   description?: string
+  status?: string
 }, filePath: string, vectorType: 'NOSE' | 'BODY' = 'BODY') => {
   return uploadFile({
     url: '/registration/dog/image',
@@ -57,13 +67,14 @@ export const registerWithImage = (data: {
       gender: data.gender || '',
       birthDate: data.birthDate || '',
       description: data.description || '',
+      status: data.status || 'ACTIVE',
       vectorType: vectorType
     }
   })
 }
 
 // 多图注册 - 循环调用单图注册接口
-// images: [{filePath, vectorType}] - vectorType: NOSE(鼻纹/正面照) 或 BODY(全身照)
+// images: [{filePath, vectorType}] - vectorType: FRONT(正面照), SIDE(侧面照), NOSE(鼻纹照)
 export const registerWithMultiImage = async (data: {
   name: string
   breed?: string
@@ -71,15 +82,20 @@ export const registerWithMultiImage = async (data: {
   gender?: string
   birthDate?: string
   description?: string
-}, images: Array<{ filePath: string; vectorType: 'NOSE' | 'BODY' }>) => {
+  status?: string
+  latitude?: number | null
+  longitude?: number | null
+  address?: string
+}, images: Array<{ filePath: string; vectorType: 'FRONT' | 'SIDE' | 'NOSE' }>) => {
   // 手动控制 loading，避免多次显示
   uni.showLoading({ title: '正在上传照片...', mask: true })
   
   try {
     const results = []
     const vectorTypeNames: Record<string, string> = {
-      'NOSE': '正面照（鼻纹）',
-      'BODY': '全身照'
+      'FRONT': '正面照',
+      'SIDE': '侧面照',
+      'NOSE': '鼻纹照'
     }
     
     // 循环调用单图注册接口
@@ -99,6 +115,10 @@ export const registerWithMultiImage = async (data: {
           gender: data.gender || '',
           birthDate: data.birthDate || '',
           description: data.description || '',
+          status: data.status || 'ACTIVE',
+          latitude: data.latitude ?? '',
+          longitude: data.longitude ?? '',
+          address: data.address || '',
           vectorType: vectorType
         },
         showLoading: false

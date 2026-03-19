@@ -5,13 +5,17 @@ r"""
 
 功能：
 1. 使用指定用户账号登录，删除该用户下所有已注册犬只
-2. 使用 DogFaceNet 数据集前 10 个文件夹的图片，在该用户下批量注册
+2. 使用 DogFaceNet 数据集指定范围文件夹的图片，在该用户下批量注册
 
-使用方式（请把 YOUR_USERNAME、YOUR_PASSWORD 换成真实账号）：
-  # 用 admin 测试（用户 id=1）：
+使用方式：
+  # 默认使用第 1~10 个文件夹：
   python scripts/registration_test.py --username admin --password admin123 --required-user-id 1
-  # 用用户 id=2 的账号：
-  python scripts/registration_test.py --username YOUR_USERNAME --password YOUR_PASSWORD
+
+  # 指定第 6~10 个文件夹：
+  python scripts/registration_test.py --username admin --password admin123 --required-user-id 1 --start 6 --end 10
+
+  # 只用第 3 个文件夹：
+  python scripts/registration_test.py --start 3 --end 3
 
 环境变量（可选）：
   REGISTRATION_BASE_URL  后端地址，默认 http://localhost:8080
@@ -103,19 +107,31 @@ def delete_dog(base_url: str, token: str, dog_id: int) -> None:
         raise RuntimeError(f"删除犬只 {dog_id} 失败: {data.get('message', resp.text)}")
 
 
-def collect_images_from_first_n_folders(dataset_path: str, n: int = 10) -> list[tuple[str, Path]]:
+def collect_images_from_folders(dataset_path: str, start: int = 1, end: int = 10) -> list[tuple[str, Path]]:
     """
-    从数据集根目录下按名称排序取前 n 个文件夹，每个文件夹下的全部图片都纳入。
-    返回 [(dog_name, image_path), ...]，同一文件夹的 dog_name 相同（如 0 文件夹下 0.0–0.4 五张均为 "0"）。
+    从数据集根目录下按名称排序，取第 start 到第 end 个文件夹（含两端，从1开始计数）。
+    返回 [(dog_name, image_path), ...]，同一文件夹的 dog_name 相同。
     """
     root = Path(dataset_path)
     if not root.is_dir():
         raise FileNotFoundError(f"数据集路径不存在: {dataset_path}")
 
     folders = sorted([p for p in root.iterdir() if p.is_dir()])
-    if len(folders) < n:
-        print(f"警告: 仅有 {len(folders)} 个文件夹，将使用全部（请求前 {n} 个）")
-    selected = folders[:n]
+    total = len(folders)
+    if total == 0:
+        raise FileNotFoundError(f"数据集路径下无子文件夹: {dataset_path}")
+
+    if start < 1:
+        start = 1
+    if end > total:
+        print(f"警告: 仅有 {total} 个文件夹，end 已调整为 {total}")
+        end = total
+    if start > end:
+        raise ValueError(f"起始编号({start})不能大于结束编号({end})")
+
+    selected = folders[start - 1 : end]
+    print(f"共 {total} 个文件夹，选中第 {start}~{end} 个（共 {len(selected)} 个）")
+
     result = []
     for folder in selected:
         dog_name = folder.name
@@ -173,13 +189,14 @@ def register_dog_image(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="后端犬只注册测试：先清空用户2的犬只，再用 DogFaceNet 前10个文件夹注册")
+    parser = argparse.ArgumentParser(description="后端犬只注册测试：先清空用户犬只，再用 DogFaceNet 指定范围文件夹注册")
     parser.add_argument("--base-url", default=env_or_default("REGISTRATION_BASE_URL", DEFAULT_BASE_URL), help="后端 base URL")
-    parser.add_argument("--username", default=env_or_default("USER2_USERNAME", "test"), help="用户 id=2 的用户名")
-    parser.add_argument("--password", default=env_or_default("USER2_PASSWORD", "test123"), help="用户 id=2 的密码")
+    parser.add_argument("--username", default=env_or_default("USER2_USERNAME", "marulong"), help="用户 id=8 的用户名")
+    parser.add_argument("--password", default=env_or_default("USER2_PASSWORD", "021510mrl"), help="用户 id=8 的密码")
     parser.add_argument("--dataset", default=env_or_default("DOGFACENET_PATH", DEFAULT_DATASET_PATH), help="DogFaceNet 数据集路径")
-    parser.add_argument("--num-folders", type=int, default=10, help="使用前 N 个文件夹（默认 10）")
-    parser.add_argument("--required-user-id", type=int, default=2, metavar="ID",
+    parser.add_argument("--start", type=int, default=16, help="起始文件夹编号（从1开始，默认 1）")
+    parser.add_argument("--end", type=int, default=20, help="结束文件夹编号（含，默认 10）")
+    parser.add_argument("--required-user-id", type=int, default=9, metavar="ID",
                         help="校验登录用户 id，一致才继续（默认 2）。用 admin 测试可传 1")
     args = parser.parse_args()
 
@@ -191,35 +208,41 @@ def main() -> None:
 
     base_url = args.base_url.rstrip("/")
     print(f"后端: {base_url}")
-    print(f"数据集: {args.dataset}，前 {args.num_folders} 个文件夹")
+    print(f"数据集: {args.dataset}，文件夹范围: 第 {args.start} ~ {args.end} 个")
     print("登录中...")
     token = login(base_url, args.username, args.password, require_user_id=args.required_user_id)
     print("登录成功")
 
     # 1. 删除该用户下已有犬只
-    dogs = list_my_dogs(base_url, token)
-    print(f"当前用户犬只数量: {len(dogs)}")
-    for d in dogs:
-        dog_id = d.get("id")
-        name = d.get("name", "?")
-        if dog_id is not None:
-            print(f"  删除: id={dog_id}, name={name}")
-            delete_dog(base_url, token, dog_id)
-    if dogs:
-        print("已删除全部已有犬只")
-    else:
-        print("无需删除")
+    # dogs = list_my_dogs(base_url, token)
+    # print(f"当前用户犬只数量: {len(dogs)}")
+    # for d in dogs:
+    #     # 兼容后端返回多种格式：[{id, name, ...}] 或 [id1, id2, ...]
+    #     if isinstance(d, dict):
+    #         dog_id = d.get("id")
+    #         name = d.get("name") or d.get("dogName") or "?"
+    #     else:
+    #         dog_id = int(d)
+    #         name = str(dog_id)
+    #
+    #     if dog_id is not None:
+    #         print(f"  删除: id={dog_id}, name={name}")
+    #         delete_dog(base_url, token, dog_id)
+    # if dogs:
+    #     print("已删除全部已有犬只")
+    # else:
+    #     print("无需删除")
 
-    # 2. 收集前 N 个文件夹的首张图片
+    # 2. 收集指定范围文件夹的图片
     try:
-        items = collect_images_from_first_n_folders(args.dataset, args.num_folders)
-    except FileNotFoundError as e:
+        items = collect_images_from_folders(args.dataset, args.start, args.end)
+    except (FileNotFoundError, ValueError) as e:
         print(e)
         sys.exit(1)
     if not items:
         print("未找到任何可用的图片，退出")
         sys.exit(1)
-    print(f"将注册 {len(items)} 张图片（前 {args.num_folders} 个文件夹内全部图片）")
+    print(f"将注册 {len(items)} 张图片")
 
     # 3. 逐个注册（均在当前登录用户，即用户 id=2 下）
     for i, (dog_name, image_path) in enumerate(items, 1):
