@@ -1,122 +1,69 @@
 <template>
   <view class="camera-page">
-    <!-- 拍照预览层（组件相机 + 轮廓叠加） -->
     <view class="camera-stage" v-if="!capturedImage">
-      <!--
-        H5：cover-view 不是真实 DOM，会导致 appendChild 报错，必须用普通 view 盖在 camera 上方
-        小程序 / App：camera 内仅 cover-view 可叠在预览上
-      -->
-      <!-- #ifdef H5 -->
-      <view class="h5-camera-wrap">
-        <camera
-          id="dogCamera"
-          class="camera-live"
-          :device-position="devicePosition"
-          flash="off"
-          @error="handleCameraError"
-        />
-        <view class="guide-overlay-h5 guide-mask">
-          <view class="mode-pill">
-            <text class="mode-pill-text">{{ modeLabel }}</text>
-          </view>
-          <view class="guide-center" v-show="mode === 'front'">
-            <view class="dog-front-outline">
-              <view class="front-head"></view>
-              <view class="front-ear-left"></view>
-              <view class="front-ear-right"></view>
-              <view class="front-eye-left"></view>
-              <view class="front-eye-right"></view>
-              <view class="front-nose"></view>
-            </view>
-          </view>
-          <view class="guide-center" v-show="mode === 'side'">
-            <view class="dog-side-outline">
-              <view class="side-body"></view>
-              <view class="side-head"></view>
-              <view class="side-mouth"></view>
-              <view class="side-ear"></view>
-              <view class="side-neck"></view>
-              <view class="side-tail"></view>
-              <view class="side-leg-fl"></view>
-              <view class="side-leg-fr"></view>
-              <view class="side-leg-bl"></view>
-              <view class="side-leg-br"></view>
-            </view>
-          </view>
-          <view class="guide-center" v-show="mode === 'nose'">
-            <view class="nose-circle-outer">
-              <view class="nose-circle-inner">
-                <view class="nose-cross-h"></view>
-                <view class="nose-cross-v"></view>
-              </view>
-            </view>
-          </view>
-          <view class="hint-bar">
-            <text class="hint-text">{{ hintMain }}</text>
-          </view>
-        </view>
-      </view>
-      <!-- #endif -->
-
-      <!-- #ifndef H5 -->
+      <!-- 相机预览（不放任何子节点，避免 cover-view 兼容问题） -->
       <camera
         id="dogCamera"
         class="camera-live"
         :device-position="devicePosition"
         flash="off"
-        resolution="high"
         @error="handleCameraError"
-      >
-        <cover-view class="guide-mask">
-          <cover-view class="mode-pill">
-            <cover-view class="mode-pill-text">{{ modeLabel }}</cover-view>
-          </cover-view>
+      />
 
-          <cover-view class="guide-center" :hidden="mode !== 'front'">
-            <cover-view class="dog-front-outline">
-              <cover-view class="front-head"></cover-view>
-              <cover-view class="front-ear-left"></cover-view>
-              <cover-view class="front-ear-right"></cover-view>
-              <cover-view class="front-eye-left"></cover-view>
-              <cover-view class="front-eye-right"></cover-view>
-              <cover-view class="front-nose"></cover-view>
-            </cover-view>
-          </cover-view>
+      <!-- 轮廓引导层（普通 view，绝对定位叠在 camera 上方） -->
+      <view class="guide-overlay">
+        <!-- 模式标签 -->
+        <view class="mode-pill">
+          <text class="mode-pill-text">{{ modeLabel }}</text>
+        </view>
 
-          <cover-view class="guide-center" :hidden="mode !== 'side'">
-            <cover-view class="dog-side-outline">
-              <cover-view class="side-body"></cover-view>
-              <cover-view class="side-head"></cover-view>
-              <cover-view class="side-mouth"></cover-view>
-              <cover-view class="side-ear"></cover-view>
-              <cover-view class="side-neck"></cover-view>
-              <cover-view class="side-tail"></cover-view>
-              <cover-view class="side-leg-fl"></cover-view>
-              <cover-view class="side-leg-fr"></cover-view>
-              <cover-view class="side-leg-bl"></cover-view>
-              <cover-view class="side-leg-br"></cover-view>
-            </cover-view>
-          </cover-view>
+        <!-- 正面轮廓 -->
+        <view class="guide-center" v-show="mode === 'front'">
+          <view class="dog-front-outline">
+            <view class="front-head"></view>
+            <view class="front-ear-left"></view>
+            <view class="front-ear-right"></view>
+            <view class="front-eye-left"></view>
+            <view class="front-eye-right"></view>
+            <view class="front-nose"></view>
+          </view>
+        </view>
 
-          <cover-view class="guide-center" :hidden="mode !== 'nose'">
-            <cover-view class="nose-circle-outer">
-              <cover-view class="nose-circle-inner">
-                <cover-view class="nose-cross-h"></cover-view>
-                <cover-view class="nose-cross-v"></cover-view>
-              </cover-view>
-            </cover-view>
-          </cover-view>
+        <!-- 侧面轮廓 -->
+        <view class="guide-center" v-show="mode === 'side'">
+          <view class="dog-side-outline">
+            <view class="side-body"></view>
+            <view class="side-head"></view>
+            <view class="side-mouth"></view>
+            <view class="side-ear"></view>
+            <view class="side-neck"></view>
+            <view class="side-tail"></view>
+            <view class="side-leg-fl"></view>
+            <view class="side-leg-fr"></view>
+            <view class="side-leg-bl"></view>
+            <view class="side-leg-br"></view>
+          </view>
+        </view>
 
-          <cover-view class="hint-bar">
-            <cover-view class="hint-text">{{ hintMain }}</cover-view>
-          </cover-view>
-        </cover-view>
-      </camera>
-      <!-- #endif -->
+        <!-- 鼻纹轮廓 -->
+        <view class="guide-center" v-show="mode === 'nose'">
+          <view class="nose-circle-outer">
+            <view class="nose-circle-inner">
+              <view class="nose-cross-h"></view>
+              <view class="nose-cross-v"></view>
+            </view>
+          </view>
+        </view>
 
-      <!-- 原生相机不可用时：提示 + 备用入口（非 cover，盖在 camera 上） -->
+        <!-- 底部提示 -->
+        <view class="hint-bar">
+          <text class="hint-text">{{ hintMain }}</text>
+        </view>
+      </view>
+
+      <!-- 降级提示（相机不可用时） -->
       <view class="camera-fallback" v-if="cameraFailed">
-        <text class="fallback-title">无法使用内置相机预览</text>
+        <text class="fallback-title">相机预览不可用</text>
         <text class="fallback-desc">请使用下方按钮打开系统相机或从相册选择</text>
         <view class="fallback-btns">
           <button class="fb-btn primary" @click="openSystemCamera">打开系统相机</button>
@@ -124,13 +71,13 @@
         </view>
       </view>
 
-      <!-- 顶部栏（原生层上需 cover，此处用 fixed 盖在 camera 上） -->
+      <!-- 顶部栏 -->
       <view class="top-bar-float">
         <view class="top-back" @click="goBack">
           <text class="top-back-text">✕</text>
         </view>
         <text class="top-title">{{ modeLabel }}</text>
-        <view class="top-placeholder" />
+        <view class="top-placeholder"></view>
       </view>
 
       <!-- 底部控制栏 -->
@@ -138,8 +85,8 @@
         <view class="control-btn" @click="chooseFromAlbum">
           <text class="btn-icon">🖼</text>
         </view>
-        <view class="capture-btn" @click="takePhotoFromComponent">
-          <view class="capture-btn-inner" />
+        <view class="capture-btn" @click="takePhotoFromCamera">
+          <view class="capture-btn-inner"></view>
         </view>
         <view class="control-btn" @click="switchCamera">
           <text class="btn-icon">🔄</text>
@@ -172,12 +119,8 @@ const devicePosition = ref<'back' | 'front'>('back')
 const cameraFailed = ref(false)
 
 const modeLabel = computed(() => {
-  const labels: Record<string, string> = {
-    front: '正面照',
-    side: '侧面照',
-    nose: '鼻纹照'
-  }
-  return labels[mode.value] || '拍照'
+  const map: Record<string, string> = { front: '正面照', side: '侧面照', nose: '鼻纹照' }
+  return map[mode.value] || '拍照'
 })
 
 const hintMain = computed(() => {
@@ -186,20 +129,23 @@ const hintMain = computed(() => {
   return '对准鼻部中心圆圈后拍摄'
 })
 
-const takePhotoFromComponent = () => {
-  // 指定 id，避免多端 createCameraContext 绑定不到组件
-  const ctx = (uni as any).createCameraContext('dogCamera')
-  ctx.takePhoto({
-    quality: 'high',
-    success: (res: any) => {
-      const path = res.tempImagePath
-      if (path) capturedImage.value = path
-    },
-    fail: (err: any) => {
-      console.error('takePhoto fail', err)
-      uni.showToast({ title: '拍照失败，请重试', icon: 'none' })
-    }
-  })
+const takePhotoFromCamera = () => {
+  try {
+    const ctx = uni.createCameraContext()
+    ctx.takePhoto({
+      quality: 'high',
+      success: (res: any) => {
+        if (res.tempImagePath) {
+          capturedImage.value = res.tempImagePath
+        }
+      },
+      fail: () => {
+        openSystemCamera()
+      }
+    })
+  } catch (e) {
+    openSystemCamera()
+  }
 }
 
 const openSystemCamera = () => {
@@ -207,9 +153,7 @@ const openSystemCamera = () => {
     count: 1,
     sizeType: ['compressed'],
     sourceType: ['camera'],
-    success: (res) => {
-      capturedImage.value = res.tempFilePaths[0]
-    },
+    success: (res) => { capturedImage.value = res.tempFilePaths[0] },
     fail: (err: any) => {
       if (err?.errMsg && !err.errMsg.includes('cancel')) {
         uni.showToast({ title: '无法打开相机', icon: 'none' })
@@ -223,9 +167,7 @@ const chooseFromAlbum = () => {
     count: 1,
     sizeType: ['compressed'],
     sourceType: ['album'],
-    success: (res) => {
-      capturedImage.value = res.tempFilePaths[0]
-    },
+    success: (res) => { capturedImage.value = res.tempFilePaths[0] },
     fail: (err: any) => {
       if (err?.errMsg && !err.errMsg.includes('cancel')) {
         uni.showToast({ title: '选择失败', icon: 'none' })
@@ -238,10 +180,8 @@ const switchCamera = () => {
   devicePosition.value = devicePosition.value === 'back' ? 'front' : 'back'
 }
 
-const handleCameraError = (e: any) => {
-  console.error('camera error', e)
+const handleCameraError = () => {
   cameraFailed.value = true
-  uni.showToast({ title: '相机预览不可用', icon: 'none' })
 }
 
 const retake = () => {
@@ -250,18 +190,11 @@ const retake = () => {
 }
 
 const confirmPhoto = () => {
-  uni.$emit('cameraCapture', {
-    mode: mode.value,
-    imagePath: capturedImage.value
-  })
-  setTimeout(() => {
-    uni.navigateBack()
-  }, 100)
+  uni.$emit('cameraCapture', { mode: mode.value, imagePath: capturedImage.value })
+  setTimeout(() => { uni.navigateBack() }, 100)
 }
 
-const goBack = () => {
-  uni.navigateBack()
-}
+const goBack = () => { uni.navigateBack() }
 
 onLoad((options) => {
   if (options?.mode) {
@@ -273,7 +206,7 @@ onLoad((options) => {
 <style scoped>
 .camera-page {
   min-height: 100vh;
-  background: #000000;
+  background: #000;
   display: flex;
   flex-direction: column;
 }
@@ -281,61 +214,39 @@ onLoad((options) => {
 .camera-stage {
   position: relative;
   width: 100%;
-  flex: 1;
-  min-height: 100vh;
-}
-
-/* H5：camera 与轮廓层为兄弟节点，避免 cover-view 在浏览器中报错 */
-.h5-camera-wrap {
-  position: relative;
-  width: 100%;
   height: 100vh;
 }
 
-.guide-overlay-h5 {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 10;
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-/* 相机必须明确高度，避免黑屏 */
 .camera-live {
   width: 100%;
   height: 100vh;
-  display: block;
 }
 
-/* cover-view 在 camera 内：用 cover-view 才能叠在预览上 */
-.guide-mask {
+/* 轮廓引导层（兄弟节点，绝对定位叠在 camera 上） */
+.guide-overlay {
   position: absolute;
   left: 0;
   top: 0;
-  width: 100%;
-  height: 100%;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
   pointer-events: none;
 }
 
 .mode-pill {
   position: absolute;
-  top: 100rpx;
+  top: 110rpx;
   left: 0;
   right: 0;
   display: flex;
   justify-content: center;
-  align-items: center;
 }
 
 .mode-pill-text {
-  display: inline-block;
-  background-color: rgba(0, 0, 0, 0.55);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
   font-size: 28rpx;
-  padding: 12rpx 36rpx;
+  padding: 10rpx 36rpx;
   border-radius: 30rpx;
 }
 
@@ -344,11 +255,10 @@ onLoad((options) => {
   left: 0;
   right: 0;
   top: 50%;
-  transform: translateY(-48%);
+  transform: translateY(-50%);
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 100%;
   height: 480rpx;
 }
 
@@ -362,16 +272,14 @@ onLoad((options) => {
 }
 
 .hint-text {
-  display: block;
-  color: #ffffff;
+  color: #fff;
   font-size: 26rpx;
-  text-align: center;
-  background-color: rgba(0, 0, 0, 0.45);
-  padding: 16rpx 24rpx;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 14rpx 24rpx;
   border-radius: 12rpx;
 }
 
-/* ===== 正面轮廓（cover-view 仅支持部分样式） ===== */
+/* ===== 正面轮廓 ===== */
 .dog-front-outline {
   position: relative;
   width: 500rpx;
@@ -545,7 +453,7 @@ onLoad((options) => {
   border-radius: 16rpx;
 }
 
-/* ===== 鼻纹 ===== */
+/* ===== 鼻纹轮廓 ===== */
 .nose-circle-outer {
   width: 340rpx;
   height: 340rpx;
@@ -570,7 +478,7 @@ onLoad((options) => {
   height: 2rpx;
   top: 50%;
   left: 0;
-  background-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.5);
 }
 
 .nose-cross-v {
@@ -579,10 +487,10 @@ onLoad((options) => {
   height: 100%;
   left: 50%;
   top: 0;
-  background-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.5);
 }
 
-/* 顶部悬浮 */
+/* 顶部悬浮栏 */
 .top-bar-float {
   position: absolute;
   top: 0;
@@ -593,7 +501,6 @@ onLoad((options) => {
   align-items: center;
   justify-content: space-between;
   padding: 60rpx 30rpx 20rpx;
-  pointer-events: auto;
 }
 
 .top-back {
@@ -608,13 +515,13 @@ onLoad((options) => {
 
 .top-back-text {
   font-size: 32rpx;
-  color: #ffffff;
+  color: #fff;
 }
 
 .top-title {
   font-size: 32rpx;
   font-weight: 600;
-  color: #ffffff;
+  color: #fff;
   text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.8);
 }
 
@@ -622,7 +529,7 @@ onLoad((options) => {
   width: 72rpx;
 }
 
-/* 底部控制 */
+/* 底部控制栏 */
 .controls-float {
   position: absolute;
   left: 0;
@@ -649,7 +556,7 @@ onLoad((options) => {
 
 .btn-icon {
   font-size: 40rpx;
-  color: #ffffff;
+  color: #fff;
 }
 
 .capture-btn {
@@ -669,25 +576,25 @@ onLoad((options) => {
   border-radius: 50%;
 }
 
-/* 降级层 */
+/* 降级提示 */
 .camera-fallback {
   position: absolute;
   left: 0;
   right: 0;
   top: 200rpx;
   bottom: 260rpx;
+  z-index: 30;
   padding: 40rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  z-index: 30;
-  background: rgba(26, 26, 46, 0.95);
+  background: rgba(0, 0, 0, 0.92);
 }
 
 .fallback-title {
   font-size: 32rpx;
-  color: #ffffff;
+  color: #fff;
   font-weight: 600;
   margin-bottom: 16rpx;
 }
@@ -712,7 +619,7 @@ onLoad((options) => {
   border-radius: 44rpx;
   font-size: 30rpx;
   background: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  color: #fff;
   border: 2rpx solid rgba(255, 255, 255, 0.3);
 }
 
@@ -721,14 +628,14 @@ onLoad((options) => {
   border: none;
 }
 
-/* 预览 */
+/* 拍完预览 */
 .preview-area {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: #000000;
+  background: #000;
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -767,6 +674,6 @@ onLoad((options) => {
 .preview-btn-text {
   font-size: 30rpx;
   font-weight: 600;
-  color: #ffffff;
+  color: #fff;
 }
 </style>
