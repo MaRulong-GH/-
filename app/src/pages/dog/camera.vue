@@ -9,8 +9,8 @@
       <view class="top-placeholder"></view>
     </view>
 
-    <!-- 拍照引导 -->
-    <view class="guide-area">
+    <!-- 拍照引导（仅在没有拍到照片时显示） -->
+    <view class="guide-area" v-if="!capturedImage">
       <!-- 正面照引导 -->
       <view class="guide-illustration" v-if="mode === 'front'">
         <view class="dog-front-outline">
@@ -26,11 +26,24 @@
       <!-- 侧面照引导 -->
       <view class="guide-illustration" v-if="mode === 'side'">
         <view class="dog-side-outline">
+          <!-- 身体主体 -->
           <view class="side-body"></view>
+          <!-- 头部 -->
           <view class="side-head"></view>
+          <!-- 嘴巴 -->
+          <view class="side-mouth"></view>
+          <!-- 耳朵 -->
+          <view class="side-ear"></view>
+          <!-- 尾巴 -->
           <view class="side-tail"></view>
-          <view class="side-leg-front"></view>
-          <view class="side-leg-back"></view>
+          <!-- 前腿 -->
+          <view class="side-leg-fl"></view>
+          <view class="side-leg-fr"></view>
+          <!-- 后腿 -->
+          <view class="side-leg-bl"></view>
+          <view class="side-leg-br"></view>
+          <!-- 颈部连接 -->
+          <view class="side-neck"></view>
         </view>
       </view>
 
@@ -64,6 +77,22 @@
           <text class="tip-item" v-if="mode === 'nose'">· 避免鼻子反光或模糊</text>
         </view>
       </view>
+
+      <!-- 底部操作按钮 -->
+      <view class="bottom-actions">
+        <view class="action-btn camera-action" @click="takePhoto">
+          <view class="camera-icon-circle">
+            <text class="camera-icon-text">📷</text>
+          </view>
+          <text class="action-label">拍照</text>
+        </view>
+        <view class="action-btn album-action" @click="chooseFromAlbum">
+          <view class="album-icon-circle">
+            <text class="album-icon-text">🖼️</text>
+          </view>
+          <text class="action-label">从相册选择</text>
+        </view>
+      </view>
     </view>
 
     <!-- 预览已拍照片 -->
@@ -78,22 +107,6 @@
         </view>
       </view>
     </view>
-
-    <!-- 底部操作按钮 -->
-    <view class="bottom-actions" v-if="!capturedImage">
-      <view class="action-btn camera-action" @click="takePhoto">
-        <view class="camera-icon-circle">
-          <text class="camera-icon-text">📷</text>
-        </view>
-        <text class="action-label">拍照</text>
-      </view>
-      <view class="action-btn album-action" @click="chooseFromAlbum">
-        <view class="album-icon-circle">
-          <text class="album-icon-text">🖼️</text>
-        </view>
-        <text class="action-label">从相册选择</text>
-      </view>
-    </view>
   </view>
 </template>
 
@@ -103,6 +116,7 @@ import { onLoad } from '@dcloudio/uni-app'
 
 const mode = ref<'front' | 'side' | 'nose'>('front')
 const capturedImage = ref('')
+const cameraLaunched = ref(false)
 
 const modeLabel = computed(() => {
   const labels: Record<string, string> = {
@@ -147,6 +161,7 @@ const chooseFromAlbum = () => {
 
 const retake = () => {
   capturedImage.value = ''
+  takePhoto()
 }
 
 const confirmPhoto = () => {
@@ -163,6 +178,13 @@ onLoad((options) => {
   if (options?.mode) {
     mode.value = options.mode as 'front' | 'side' | 'nose'
   }
+  // 页面加载后立即调起相机
+  setTimeout(() => {
+    if (!cameraLaunched.value) {
+      cameraLaunched.value = true
+      takePhoto()
+    }
+  }, 300)
 })
 </script>
 
@@ -214,16 +236,16 @@ onLoad((options) => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 40rpx;
+  padding: 20rpx 40rpx 0;
 }
 
 .guide-illustration {
   width: 500rpx;
-  height: 440rpx;
+  height: 380rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 50rpx;
+  margin-bottom: 40rpx;
 }
 
 /* 提示文字 */
@@ -258,20 +280,15 @@ onLoad((options) => {
 
 /* 预览区域 */
 .preview-area {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: #000000;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  z-index: 100;
 }
 
 .preview-image {
   flex: 1;
   width: 100%;
+  background: #000000;
 }
 
 .preview-actions {
@@ -310,7 +327,7 @@ onLoad((options) => {
   display: flex;
   gap: 60rpx;
   justify-content: center;
-  padding: 40rpx 60rpx 80rpx;
+  padding: 40rpx 60rpx 60rpx;
 }
 
 .action-btn {
@@ -321,8 +338,8 @@ onLoad((options) => {
 }
 
 .camera-icon-circle {
-  width: 130rpx;
-  height: 130rpx;
+  width: 120rpx;
+  height: 120rpx;
   background: linear-gradient(135deg, #3b82f6, #2563eb);
   border-radius: 50%;
   display: flex;
@@ -332,12 +349,12 @@ onLoad((options) => {
 }
 
 .camera-icon-text {
-  font-size: 52rpx;
+  font-size: 48rpx;
 }
 
 .album-icon-circle {
-  width: 130rpx;
-  height: 130rpx;
+  width: 120rpx;
+  height: 120rpx;
   background: rgba(255, 255, 255, 0.12);
   border: 2rpx solid rgba(255, 255, 255, 0.25);
   border-radius: 50%;
@@ -347,7 +364,7 @@ onLoad((options) => {
 }
 
 .album-icon-text {
-  font-size: 52rpx;
+  font-size: 48rpx;
 }
 
 .action-label {
@@ -427,63 +444,125 @@ onLoad((options) => {
   border-radius: 40% 40% 50% 50%;
 }
 
-/* ===== 侧面照引导 ===== */
+/* ===== 侧面照引导（优化版） ===== */
 .dog-side-outline {
   width: 100%;
   height: 100%;
   position: relative;
 }
 
+/* 身体主体 - 椭圆形躯干 */
 .side-body {
   position: absolute;
-  width: 360rpx;
-  height: 200rpx;
+  width: 280rpx;
+  height: 180rpx;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -30%);
-  border: 4rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 40% 30% 30% 40%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  border: 4rpx dashed rgba(255, 255, 255, 0.5);
+  border-radius: 45% 42% 42% 45%;
 }
 
+/* 头部 - 略小于身体的圆 */
 .side-head {
   position: absolute;
-  width: 160rpx;
-  height: 160rpx;
-  left: 40rpx;
-  top: 50rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.55);
-  border-radius: 50% 40% 40% 50%;
+  width: 140rpx;
+  height: 135rpx;
+  left: 38rpx;
+  top: 42rpx;
+  border: 4rpx dashed rgba(255, 255, 255, 0.6);
+  border-radius: 52% 48% 42% 50%;
 }
 
-.side-tail {
+/* 嘴巴 - 三角形延伸 */
+.side-mouth {
+  position: absolute;
+  width: 70rpx;
+  height: 50rpx;
+  left: 12rpx;
+  top: 120rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.35);
+  border-radius: 50% 10% 40% 50%;
+}
+
+/* 耳朵 - 竖起的三角 */
+.side-ear {
+  position: absolute;
+  width: 60rpx;
+  height: 90rpx;
+  left: 100rpx;
+  top: 0rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.4);
+  border-radius: 50% 50% 20% 30%;
+  transform: rotate(10deg);
+}
+
+/* 颈部连接线 */
+.side-neck {
   position: absolute;
   width: 80rpx;
+  height: 80rpx;
+  left: 130rpx;
+  top: 90rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.25);
+  border-radius: 20% 60% 40% 20%;
+}
+
+/* 尾巴 - 上翘的弧线 */
+.side-tail {
+  position: absolute;
+  width: 60rpx;
+  height: 110rpx;
+  right: 50rpx;
+  top: 32rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.35);
+  border-radius: 80% 20% 20% 50%;
+  transform: rotate(-15deg);
+  border-bottom: none;
+}
+
+/* 前腿 - 左前 */
+.side-leg-fl {
+  position: absolute;
+  width: 36rpx;
+  height: 130rpx;
+  left: 150rpx;
+  bottom: 10rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.35);
+  border-radius: 20rpx 20rpx 10rpx 10rpx;
+}
+
+/* 前腿 - 右前 */
+.side-leg-fr {
+  position: absolute;
+  width: 36rpx;
+  height: 130rpx;
+  left: 198rpx;
+  bottom: 10rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.25);
+  border-radius: 20rpx 20rpx 10rpx 10rpx;
+}
+
+/* 后腿 - 左后 */
+.side-leg-bl {
+  position: absolute;
+  width: 40rpx;
   height: 120rpx;
-  right: 40rpx;
-  top: 40rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  transform: rotate(30deg);
+  right: 130rpx;
+  bottom: 10rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.35);
+  border-radius: 20rpx 20rpx 10rpx 10rpx;
 }
 
-.side-leg-front {
+/* 后腿 - 右后 */
+.side-leg-br {
   position: absolute;
-  width: 50rpx;
-  height: 140rpx;
-  left: 180rpx;
-  bottom: 20rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.3);
-  border-radius: 30rpx;
-}
-
-.side-leg-back {
-  position: absolute;
-  width: 50rpx;
-  height: 140rpx;
-  right: 140rpx;
-  bottom: 20rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.3);
-  border-radius: 30rpx;
+  width: 40rpx;
+  height: 120rpx;
+  right: 100rpx;
+  bottom: 10rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.25);
+  border-radius: 20rpx 20rpx 10rpx 10rpx;
 }
 
 /* ===== 鼻纹照引导 ===== */
