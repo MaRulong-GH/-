@@ -88,12 +88,11 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad } from '@dcloudio/uni-app'
 
 const mode = ref<'front' | 'side' | 'nose'>('front')
 const capturedImage = ref('')
-const autoLaunching = ref(false)
-let hasTriedAutoOpen = false
+const launching = ref(false)
 
 const modeLabel = computed(() => {
   const map: Record<string, string> = { front: '正面照', side: '侧面照', nose: '鼻纹照' }
@@ -101,25 +100,24 @@ const modeLabel = computed(() => {
 })
 
 const hintMain = computed(() => {
-  if (autoLaunching.value) return '正在打开相机...'
-  if (mode.value === 'front') return '对齐虚线轮廓后，系统相机会自动打开进行拍摄'
-  if (mode.value === 'side') return '对齐侧面轮廓后，系统相机会自动打开进行拍摄'
-  return '对准鼻部圆圈后，系统相机会自动打开进行拍摄'
+  if (mode.value === 'front') return '对齐虚线轮廓后，点击下方白色按钮打开相机拍摄'
+  if (mode.value === 'side') return '对齐侧面轮廓后，点击下方白色按钮打开相机拍摄'
+  return '对准鼻部圆圈后，点击下方白色按钮打开相机拍摄'
 })
 
 const openSystemCamera = () => {
-  if (autoLaunching.value) return
-  autoLaunching.value = true
+  if (launching.value) return
+  launching.value = true
   uni.chooseImage({
     count: 1,
     sizeType: ['compressed'],
     sourceType: ['camera'],
     success: (res) => {
       capturedImage.value = res.tempFilePaths[0]
-      autoLaunching.value = false
+      launching.value = false
     },
     fail: (err: any) => {
-      autoLaunching.value = false
+      launching.value = false
       if (err?.errMsg && !err.errMsg.includes('cancel')) {
         uni.showToast({ title: '无法打开相机，请检查权限', icon: 'none' })
       }
@@ -145,11 +143,7 @@ const chooseFromAlbum = () => {
 
 const retake = () => {
   capturedImage.value = ''
-  autoLaunching.value = false
-  hasTriedAutoOpen = false
-  setTimeout(() => {
-    openSystemCamera()
-  }, 150)
+  launching.value = false
 }
 
 const confirmPhoto = () => {
@@ -167,18 +161,6 @@ onLoad((options) => {
   if (options?.mode) {
     mode.value = options.mode as 'front' | 'side' | 'nose'
   }
-})
-
-// 进入页面后自动打开相机，避免出现“只有轮廓黑屏，需要再点一次才打开”的体验
-// 注意：系统相机界面无法叠加自定义轮廓，这是平台限制
-onShow(() => {
-  if (capturedImage.value) return
-  if (hasTriedAutoOpen) return
-  hasTriedAutoOpen = true
-  // 让用户看到轮廓后再唤起相机
-  setTimeout(() => {
-    openSystemCamera()
-  }, 150)
 })
 </script>
 
