@@ -1,7 +1,64 @@
 <template>
   <view class="camera-page">
-    <!-- 拍照预览层（组件相机 + 轮廓叠加，系统 chooseImage 无法叠加轮廓） -->
+    <!-- 拍照预览层（组件相机 + 轮廓叠加） -->
     <view class="camera-stage" v-if="!capturedImage">
+      <!--
+        H5：cover-view 不是真实 DOM，会导致 appendChild 报错，必须用普通 view 盖在 camera 上方
+        小程序 / App：camera 内仅 cover-view 可叠在预览上
+      -->
+      <!-- #ifdef H5 -->
+      <view class="h5-camera-wrap">
+        <camera
+          id="dogCamera"
+          class="camera-live"
+          :device-position="devicePosition"
+          flash="off"
+          @error="handleCameraError"
+        />
+        <view class="guide-overlay-h5 guide-mask">
+          <view class="mode-pill">
+            <text class="mode-pill-text">{{ modeLabel }}</text>
+          </view>
+          <view class="guide-center" v-show="mode === 'front'">
+            <view class="dog-front-outline">
+              <view class="front-head"></view>
+              <view class="front-ear-left"></view>
+              <view class="front-ear-right"></view>
+              <view class="front-eye-left"></view>
+              <view class="front-eye-right"></view>
+              <view class="front-nose"></view>
+            </view>
+          </view>
+          <view class="guide-center" v-show="mode === 'side'">
+            <view class="dog-side-outline">
+              <view class="side-body"></view>
+              <view class="side-head"></view>
+              <view class="side-mouth"></view>
+              <view class="side-ear"></view>
+              <view class="side-neck"></view>
+              <view class="side-tail"></view>
+              <view class="side-leg-fl"></view>
+              <view class="side-leg-fr"></view>
+              <view class="side-leg-bl"></view>
+              <view class="side-leg-br"></view>
+            </view>
+          </view>
+          <view class="guide-center" v-show="mode === 'nose'">
+            <view class="nose-circle-outer">
+              <view class="nose-circle-inner">
+                <view class="nose-cross-h"></view>
+                <view class="nose-cross-v"></view>
+              </view>
+            </view>
+          </view>
+          <view class="hint-bar">
+            <text class="hint-text">{{ hintMain }}</text>
+          </view>
+        </view>
+      </view>
+      <!-- #endif -->
+
+      <!-- #ifndef H5 -->
       <camera
         id="dogCamera"
         class="camera-live"
@@ -10,46 +67,42 @@
         resolution="high"
         @error="handleCameraError"
       >
-        <!-- 轮廓与引导（叠在实时画面上） -->
         <cover-view class="guide-mask">
           <cover-view class="mode-pill">
             <cover-view class="mode-pill-text">{{ modeLabel }}</cover-view>
           </cover-view>
 
-          <!-- 正面 -->
           <cover-view class="guide-center" :hidden="mode !== 'front'">
             <cover-view class="dog-front-outline">
-              <cover-view class="front-head" />
-              <cover-view class="front-ear-left" />
-              <cover-view class="front-ear-right" />
-              <cover-view class="front-eye-left" />
-              <cover-view class="front-eye-right" />
-              <cover-view class="front-nose" />
+              <cover-view class="front-head"></cover-view>
+              <cover-view class="front-ear-left"></cover-view>
+              <cover-view class="front-ear-right"></cover-view>
+              <cover-view class="front-eye-left"></cover-view>
+              <cover-view class="front-eye-right"></cover-view>
+              <cover-view class="front-nose"></cover-view>
             </cover-view>
           </cover-view>
 
-          <!-- 侧面 -->
           <cover-view class="guide-center" :hidden="mode !== 'side'">
             <cover-view class="dog-side-outline">
-              <cover-view class="side-body" />
-              <cover-view class="side-head" />
-              <cover-view class="side-mouth" />
-              <cover-view class="side-ear" />
-              <cover-view class="side-neck" />
-              <cover-view class="side-tail" />
-              <cover-view class="side-leg-fl" />
-              <cover-view class="side-leg-fr" />
-              <cover-view class="side-leg-bl" />
-              <cover-view class="side-leg-br" />
+              <cover-view class="side-body"></cover-view>
+              <cover-view class="side-head"></cover-view>
+              <cover-view class="side-mouth"></cover-view>
+              <cover-view class="side-ear"></cover-view>
+              <cover-view class="side-neck"></cover-view>
+              <cover-view class="side-tail"></cover-view>
+              <cover-view class="side-leg-fl"></cover-view>
+              <cover-view class="side-leg-fr"></cover-view>
+              <cover-view class="side-leg-bl"></cover-view>
+              <cover-view class="side-leg-br"></cover-view>
             </cover-view>
           </cover-view>
 
-          <!-- 鼻纹 -->
           <cover-view class="guide-center" :hidden="mode !== 'nose'">
             <cover-view class="nose-circle-outer">
               <cover-view class="nose-circle-inner">
-                <cover-view class="nose-cross-h" />
-                <cover-view class="nose-cross-v" />
+                <cover-view class="nose-cross-h"></cover-view>
+                <cover-view class="nose-cross-v"></cover-view>
               </cover-view>
             </cover-view>
           </cover-view>
@@ -59,6 +112,7 @@
           </cover-view>
         </cover-view>
       </camera>
+      <!-- #endif -->
 
       <!-- 原生相机不可用时：提示 + 备用入口（非 cover，盖在 camera 上） -->
       <view class="camera-fallback" v-if="cameraFailed">
@@ -133,8 +187,8 @@ const hintMain = computed(() => {
 })
 
 const takePhotoFromComponent = () => {
-  // 页面仅一个 camera 时可不传 id（与类型定义一致）
-  const ctx = uni.createCameraContext()
+  // 指定 id，避免多端 createCameraContext 绑定不到组件
+  const ctx = (uni as any).createCameraContext('dogCamera')
   ctx.takePhoto({
     quality: 'high',
     success: (res: any) => {
@@ -231,6 +285,24 @@ onLoad((options) => {
   min-height: 100vh;
 }
 
+/* H5：camera 与轮廓层为兄弟节点，避免 cover-view 在浏览器中报错 */
+.h5-camera-wrap {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+}
+
+.guide-overlay-h5 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
 /* 相机必须明确高度，避免黑屏 */
 .camera-live {
   width: 100%;
@@ -259,6 +331,7 @@ onLoad((options) => {
 }
 
 .mode-pill-text {
+  display: inline-block;
   background-color: rgba(0, 0, 0, 0.55);
   color: #ffffff;
   font-size: 28rpx;
@@ -289,6 +362,7 @@ onLoad((options) => {
 }
 
 .hint-text {
+  display: block;
   color: #ffffff;
   font-size: 26rpx;
   text-align: center;
