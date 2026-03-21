@@ -1,101 +1,99 @@
 <template>
   <view class="camera-page">
-    <!-- 顶部标题 -->
-    <view class="top-bar">
-      <view class="top-back" @click="goBack">
-        <text class="top-back-text">✕</text>
+    <!-- 拍照预览层（组件相机 + 轮廓叠加，系统 chooseImage 无法叠加轮廓） -->
+    <view class="camera-stage" v-if="!capturedImage">
+      <camera
+        id="dogCamera"
+        class="camera-live"
+        :device-position="devicePosition"
+        flash="off"
+        resolution="high"
+        @error="handleCameraError"
+      >
+        <!-- 轮廓与引导（叠在实时画面上） -->
+        <cover-view class="guide-mask">
+          <cover-view class="mode-pill">
+            <cover-view class="mode-pill-text">{{ modeLabel }}</cover-view>
+          </cover-view>
+
+          <!-- 正面 -->
+          <cover-view class="guide-center" :hidden="mode !== 'front'">
+            <cover-view class="dog-front-outline">
+              <cover-view class="front-head" />
+              <cover-view class="front-ear-left" />
+              <cover-view class="front-ear-right" />
+              <cover-view class="front-eye-left" />
+              <cover-view class="front-eye-right" />
+              <cover-view class="front-nose" />
+            </cover-view>
+          </cover-view>
+
+          <!-- 侧面 -->
+          <cover-view class="guide-center" :hidden="mode !== 'side'">
+            <cover-view class="dog-side-outline">
+              <cover-view class="side-body" />
+              <cover-view class="side-head" />
+              <cover-view class="side-mouth" />
+              <cover-view class="side-ear" />
+              <cover-view class="side-neck" />
+              <cover-view class="side-tail" />
+              <cover-view class="side-leg-fl" />
+              <cover-view class="side-leg-fr" />
+              <cover-view class="side-leg-bl" />
+              <cover-view class="side-leg-br" />
+            </cover-view>
+          </cover-view>
+
+          <!-- 鼻纹 -->
+          <cover-view class="guide-center" :hidden="mode !== 'nose'">
+            <cover-view class="nose-circle-outer">
+              <cover-view class="nose-circle-inner">
+                <cover-view class="nose-cross-h" />
+                <cover-view class="nose-cross-v" />
+              </cover-view>
+            </cover-view>
+          </cover-view>
+
+          <cover-view class="hint-bar">
+            <cover-view class="hint-text">{{ hintMain }}</cover-view>
+          </cover-view>
+        </cover-view>
+      </camera>
+
+      <!-- 原生相机不可用时：提示 + 备用入口（非 cover，盖在 camera 上） -->
+      <view class="camera-fallback" v-if="cameraFailed">
+        <text class="fallback-title">无法使用内置相机预览</text>
+        <text class="fallback-desc">请使用下方按钮打开系统相机或从相册选择</text>
+        <view class="fallback-btns">
+          <button class="fb-btn primary" @click="openSystemCamera">打开系统相机</button>
+          <button class="fb-btn" @click="chooseFromAlbum">从相册选择</button>
+        </view>
       </view>
-      <text class="top-title">{{ modeLabel }}</text>
-      <view class="top-placeholder"></view>
+
+      <!-- 顶部栏（原生层上需 cover，此处用 fixed 盖在 camera 上） -->
+      <view class="top-bar-float">
+        <view class="top-back" @click="goBack">
+          <text class="top-back-text">✕</text>
+        </view>
+        <text class="top-title">{{ modeLabel }}</text>
+        <view class="top-placeholder" />
+      </view>
+
+      <!-- 底部控制栏 -->
+      <view class="controls-float" v-if="!cameraFailed">
+        <view class="control-btn" @click="chooseFromAlbum">
+          <text class="btn-icon">🖼</text>
+        </view>
+        <view class="capture-btn" @click="takePhotoFromComponent">
+          <view class="capture-btn-inner" />
+        </view>
+        <view class="control-btn" @click="switchCamera">
+          <text class="btn-icon">🔄</text>
+        </view>
+      </view>
     </view>
 
-    <!-- 拍照引导（仅在没有拍到照片时显示） -->
-    <view class="guide-area" v-if="!capturedImage">
-      <!-- 正面照引导 -->
-      <view class="guide-illustration" v-if="mode === 'front'">
-        <view class="dog-front-outline">
-          <view class="front-head"></view>
-          <view class="front-ear-left"></view>
-          <view class="front-ear-right"></view>
-          <view class="front-eye-left"></view>
-          <view class="front-eye-right"></view>
-          <view class="front-nose"></view>
-        </view>
-      </view>
-
-      <!-- 侧面照引导 -->
-      <view class="guide-illustration" v-if="mode === 'side'">
-        <view class="dog-side-outline">
-          <!-- 身体主体 -->
-          <view class="side-body"></view>
-          <!-- 头部 -->
-          <view class="side-head"></view>
-          <!-- 嘴巴 -->
-          <view class="side-mouth"></view>
-          <!-- 耳朵 -->
-          <view class="side-ear"></view>
-          <!-- 尾巴 -->
-          <view class="side-tail"></view>
-          <!-- 前腿 -->
-          <view class="side-leg-fl"></view>
-          <view class="side-leg-fr"></view>
-          <!-- 后腿 -->
-          <view class="side-leg-bl"></view>
-          <view class="side-leg-br"></view>
-          <!-- 颈部连接 -->
-          <view class="side-neck"></view>
-        </view>
-      </view>
-
-      <!-- 鼻纹照引导 -->
-      <view class="guide-illustration" v-if="mode === 'nose'">
-        <view class="nose-circle-outer">
-          <view class="nose-circle-inner">
-            <view class="nose-cross-h"></view>
-            <view class="nose-cross-v"></view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 提示文字 -->
-      <view class="guide-tips">
-        <text class="guide-main" v-if="mode === 'front'">请拍摄狗狗的正面照</text>
-        <text class="guide-main" v-else-if="mode === 'side'">请拍摄狗狗的侧面照</text>
-        <text class="guide-main" v-else>请近距离拍摄狗狗鼻部</text>
-
-        <view class="tip-list">
-          <text class="tip-item" v-if="mode === 'front'">· 确保狗狗正面朝向镜头，五官清晰可见</text>
-          <text class="tip-item" v-if="mode === 'front'">· 光线充足，避免逆光或过暗</text>
-          <text class="tip-item" v-if="mode === 'front'">· 尽量让狗狗保持静止</text>
-
-          <text class="tip-item" v-if="mode === 'side'">· 展示狗狗完整的侧面体型轮廓</text>
-          <text class="tip-item" v-if="mode === 'side'">· 包含头部、身体和四肢</text>
-          <text class="tip-item" v-if="mode === 'side'">· 保持适当距离，避免裁切</text>
-
-          <text class="tip-item" v-if="mode === 'nose'">· 将镜头对准鼻子，保持 10~15cm 距离</text>
-          <text class="tip-item" v-if="mode === 'nose'">· 确保鼻纹纹理清晰可见</text>
-          <text class="tip-item" v-if="mode === 'nose'">· 避免鼻子反光或模糊</text>
-        </view>
-      </view>
-
-      <!-- 底部操作按钮 -->
-      <view class="bottom-actions">
-        <view class="action-btn camera-action" @click="takePhoto">
-          <view class="camera-icon-circle">
-            <text class="camera-icon-text">📷</text>
-          </view>
-          <text class="action-label">拍照</text>
-        </view>
-        <view class="action-btn album-action" @click="chooseFromAlbum">
-          <view class="album-icon-circle">
-            <text class="album-icon-text">🖼️</text>
-          </view>
-          <text class="action-label">从相册选择</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 预览已拍照片 -->
+    <!-- 拍完预览 -->
     <view class="preview-area" v-if="capturedImage">
       <image :src="capturedImage" mode="aspectFit" class="preview-image" />
       <view class="preview-actions">
@@ -116,7 +114,8 @@ import { onLoad } from '@dcloudio/uni-app'
 
 const mode = ref<'front' | 'side' | 'nose'>('front')
 const capturedImage = ref('')
-const cameraLaunched = ref(false)
+const devicePosition = ref<'back' | 'front'>('back')
+const cameraFailed = ref(false)
 
 const modeLabel = computed(() => {
   const labels: Record<string, string> = {
@@ -127,7 +126,29 @@ const modeLabel = computed(() => {
   return labels[mode.value] || '拍照'
 })
 
-const takePhoto = () => {
+const hintMain = computed(() => {
+  if (mode.value === 'front') return '将狗狗对齐轮廓后点击快门'
+  if (mode.value === 'side') return '侧身站立，对齐轮廓后拍摄'
+  return '对准鼻部中心圆圈后拍摄'
+})
+
+const takePhotoFromComponent = () => {
+  // 页面仅一个 camera 时可不传 id（与类型定义一致）
+  const ctx = uni.createCameraContext()
+  ctx.takePhoto({
+    quality: 'high',
+    success: (res: any) => {
+      const path = res.tempImagePath
+      if (path) capturedImage.value = path
+    },
+    fail: (err: any) => {
+      console.error('takePhoto fail', err)
+      uni.showToast({ title: '拍照失败，请重试', icon: 'none' })
+    }
+  })
+}
+
+const openSystemCamera = () => {
   uni.chooseImage({
     count: 1,
     sizeType: ['compressed'],
@@ -137,7 +158,7 @@ const takePhoto = () => {
     },
     fail: (err: any) => {
       if (err?.errMsg && !err.errMsg.includes('cancel')) {
-        uni.showToast({ title: '拍照失败，请检查相机权限', icon: 'none' })
+        uni.showToast({ title: '无法打开相机', icon: 'none' })
       }
     }
   })
@@ -159,9 +180,19 @@ const chooseFromAlbum = () => {
   })
 }
 
+const switchCamera = () => {
+  devicePosition.value = devicePosition.value === 'back' ? 'front' : 'back'
+}
+
+const handleCameraError = (e: any) => {
+  console.error('camera error', e)
+  cameraFailed.value = true
+  uni.showToast({ title: '相机预览不可用', icon: 'none' })
+}
+
 const retake = () => {
   capturedImage.value = ''
-  takePhoto()
+  cameraFailed.value = false
 }
 
 const confirmPhoto = () => {
@@ -169,45 +200,332 @@ const confirmPhoto = () => {
     mode: mode.value,
     imagePath: capturedImage.value
   })
-  setTimeout(() => { uni.navigateBack() }, 100)
+  setTimeout(() => {
+    uni.navigateBack()
+  }, 100)
 }
 
-const goBack = () => { uni.navigateBack() }
+const goBack = () => {
+  uni.navigateBack()
+}
 
 onLoad((options) => {
   if (options?.mode) {
     mode.value = options.mode as 'front' | 'side' | 'nose'
   }
-  // 页面加载后立即调起相机
-  setTimeout(() => {
-    if (!cameraLaunched.value) {
-      cameraLaunched.value = true
-      takePhoto()
-    }
-  }, 300)
 })
 </script>
 
 <style scoped>
 .camera-page {
   min-height: 100vh;
-  background: #1a1a2e;
+  background: #000000;
   display: flex;
   flex-direction: column;
 }
 
-/* 顶部栏 */
-.top-bar {
+.camera-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 100vh;
+}
+
+/* 相机必须明确高度，避免黑屏 */
+.camera-live {
+  width: 100%;
+  height: 100vh;
+  display: block;
+}
+
+/* cover-view 在 camera 内：用 cover-view 才能叠在预览上 */
+.guide-mask {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mode-pill {
+  position: absolute;
+  top: 100rpx;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.mode-pill-text {
+  background-color: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 28rpx;
+  padding: 12rpx 36rpx;
+  border-radius: 30rpx;
+}
+
+.guide-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-48%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 480rpx;
+}
+
+.hint-bar {
+  position: absolute;
+  left: 40rpx;
+  right: 40rpx;
+  bottom: 280rpx;
+  display: flex;
+  justify-content: center;
+}
+
+.hint-text {
+  color: #ffffff;
+  font-size: 26rpx;
+  text-align: center;
+  background-color: rgba(0, 0, 0, 0.45);
+  padding: 16rpx 24rpx;
+  border-radius: 12rpx;
+}
+
+/* ===== 正面轮廓（cover-view 仅支持部分样式） ===== */
+.dog-front-outline {
+  position: relative;
+  width: 500rpx;
+  height: 440rpx;
+}
+
+.front-head {
+  position: absolute;
+  width: 300rpx;
+  height: 340rpx;
+  left: 100rpx;
+  top: 40rpx;
+  border: 4rpx dashed rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+}
+
+.front-ear-left {
+  position: absolute;
+  width: 90rpx;
+  height: 120rpx;
+  left: 70rpx;
+  top: 0;
+  border: 3rpx dashed rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+}
+
+.front-ear-right {
+  position: absolute;
+  width: 90rpx;
+  height: 120rpx;
+  right: 70rpx;
+  top: 0;
+  border: 3rpx dashed rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+}
+
+.front-eye-left {
+  position: absolute;
+  width: 44rpx;
+  height: 36rpx;
+  left: 170rpx;
+  top: 200rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+}
+
+.front-eye-right {
+  position: absolute;
+  width: 44rpx;
+  height: 36rpx;
+  right: 170rpx;
+  top: 200rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+}
+
+.front-nose {
+  position: absolute;
+  width: 56rpx;
+  height: 46rpx;
+  left: 222rpx;
+  top: 290rpx;
+  border: 4rpx dashed rgba(16, 185, 129, 0.9);
+  border-radius: 40%;
+}
+
+/* ===== 侧面轮廓 ===== */
+.dog-side-outline {
+  position: relative;
+  width: 520rpx;
+  height: 400rpx;
+}
+
+.side-body {
+  position: absolute;
+  width: 260rpx;
+  height: 170rpx;
+  left: 130rpx;
+  top: 140rpx;
+  border: 4rpx dashed rgba(255, 255, 255, 0.65);
+  border-radius: 45%;
+}
+
+.side-head {
+  position: absolute;
+  width: 130rpx;
+  height: 125rpx;
+  left: 80rpx;
+  top: 60rpx;
+  border: 4rpx dashed rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+}
+
+.side-mouth {
+  position: absolute;
+  width: 65rpx;
+  height: 48rpx;
+  left: 40rpx;
+  top: 130rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.45);
+  border-radius: 40%;
+}
+
+.side-ear {
+  position: absolute;
+  width: 55rpx;
+  height: 85rpx;
+  left: 135rpx;
+  top: 20rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+}
+
+.side-neck {
+  position: absolute;
+  width: 70rpx;
+  height: 70rpx;
+  left: 155rpx;
+  top: 100rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.35);
+  border-radius: 30%;
+}
+
+.side-tail {
+  position: absolute;
+  width: 55rpx;
+  height: 100rpx;
+  right: 70rpx;
+  top: 50rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+}
+
+.side-leg-fl {
+  position: absolute;
+  width: 32rpx;
+  height: 120rpx;
+  left: 200rpx;
+  bottom: 20rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.45);
+  border-radius: 16rpx;
+}
+
+.side-leg-fr {
+  position: absolute;
+  width: 32rpx;
+  height: 120rpx;
+  left: 242rpx;
+  bottom: 20rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.35);
+  border-radius: 16rpx;
+}
+
+.side-leg-bl {
+  position: absolute;
+  width: 36rpx;
+  height: 110rpx;
+  right: 150rpx;
+  bottom: 20rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.45);
+  border-radius: 16rpx;
+}
+
+.side-leg-br {
+  position: absolute;
+  width: 36rpx;
+  height: 110rpx;
+  right: 115rpx;
+  bottom: 20rpx;
+  border: 3rpx dashed rgba(255, 255, 255, 0.35);
+  border-radius: 16rpx;
+}
+
+/* ===== 鼻纹 ===== */
+.nose-circle-outer {
+  width: 340rpx;
+  height: 340rpx;
+  border: 4rpx dashed rgba(255, 255, 255, 0.6);
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.nose-circle-inner {
+  width: 190rpx;
+  height: 190rpx;
+  border: 4rpx solid rgba(16, 185, 129, 0.85);
+  border-radius: 50%;
+  position: relative;
+}
+
+.nose-cross-h {
+  position: absolute;
+  width: 100%;
+  height: 2rpx;
+  top: 50%;
+  left: 0;
+  background-color: rgba(16, 185, 129, 0.5);
+}
+
+.nose-cross-v {
+  position: absolute;
+  width: 2rpx;
+  height: 100%;
+  left: 50%;
+  top: 0;
+  background-color: rgba(16, 185, 129, 0.5);
+}
+
+/* 顶部悬浮 */
+.top-bar-float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 60rpx 30rpx 20rpx;
+  pointer-events: auto;
 }
 
 .top-back {
   width: 72rpx;
   height: 72rpx;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.45);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -220,67 +538,124 @@ onLoad((options) => {
 }
 
 .top-title {
-  font-size: 34rpx;
+  font-size: 32rpx;
   font-weight: 600;
   color: #ffffff;
+  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.8);
 }
 
 .top-placeholder {
   width: 72rpx;
 }
 
-/* 引导区域 */
-.guide-area {
-  flex: 1;
+/* 底部控制 */
+.controls-float {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  height: 220rpx;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 60rpx 50rpx;
+}
+
+.control-btn {
+  width: 88rpx;
+  height: 88rpx;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-icon {
+  font-size: 40rpx;
+  color: #ffffff;
+}
+
+.capture-btn {
+  width: 140rpx;
+  height: 140rpx;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.capture-btn-inner {
+  width: 110rpx;
+  height: 110rpx;
+  background: #ffffff;
+  border-radius: 50%;
+}
+
+/* 降级层 */
+.camera-fallback {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 200rpx;
+  bottom: 260rpx;
+  padding: 40rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20rpx 40rpx 0;
+  z-index: 30;
+  background: rgba(26, 26, 46, 0.95);
 }
 
-.guide-illustration {
-  width: 500rpx;
-  height: 380rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.fallback-title {
+  font-size: 32rpx;
+  color: #ffffff;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+}
+
+.fallback-desc {
+  font-size: 26rpx;
+  color: rgba(255, 255, 255, 0.7);
+  text-align: center;
   margin-bottom: 40rpx;
 }
 
-/* 提示文字 */
-.guide-tips {
-  width: 100%;
-  padding: 0 20rpx;
-}
-
-.guide-main {
-  display: block;
-  text-align: center;
-  font-size: 36rpx;
-  font-weight: 700;
-  color: #ffffff;
-  margin-bottom: 30rpx;
-}
-
-.tip-list {
+.fallback-btns {
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 20rpx;
-  padding: 28rpx 32rpx;
+  gap: 24rpx;
+  width: 100%;
 }
 
-.tip-item {
-  font-size: 26rpx;
-  color: rgba(255, 255, 255, 0.75);
-  line-height: 1.55;
+.fb-btn {
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  border: 2rpx solid rgba(255, 255, 255, 0.3);
 }
 
-/* 预览区域 */
+.fb-btn.primary {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  border: none;
+}
+
+/* 预览 */
 .preview-area {
-  flex: 1;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #000000;
+  z-index: 100;
   display: flex;
   flex-direction: column;
 }
@@ -288,7 +663,6 @@ onLoad((options) => {
 .preview-image {
   flex: 1;
   width: 100%;
-  background: #000000;
 }
 
 .preview-actions {
@@ -320,285 +694,5 @@ onLoad((options) => {
   font-size: 30rpx;
   font-weight: 600;
   color: #ffffff;
-}
-
-/* 底部操作按钮 */
-.bottom-actions {
-  display: flex;
-  gap: 60rpx;
-  justify-content: center;
-  padding: 40rpx 60rpx 60rpx;
-}
-
-.action-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16rpx;
-}
-
-.camera-icon-circle {
-  width: 120rpx;
-  height: 120rpx;
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8rpx 30rpx rgba(59, 130, 246, 0.45);
-}
-
-.camera-icon-text {
-  font-size: 48rpx;
-}
-
-.album-icon-circle {
-  width: 120rpx;
-  height: 120rpx;
-  background: rgba(255, 255, 255, 0.12);
-  border: 2rpx solid rgba(255, 255, 255, 0.25);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.album-icon-text {
-  font-size: 48rpx;
-}
-
-.action-label {
-  font-size: 26rpx;
-  color: rgba(255, 255, 255, 0.8);
-  font-weight: 500;
-}
-
-/* ===== 正面照引导 ===== */
-.dog-front-outline {
-  width: 100%;
-  height: 100%;
-  position: relative;
-}
-
-.front-head {
-  position: absolute;
-  width: 320rpx;
-  height: 360rpx;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -40%);
-  border: 4rpx dashed rgba(255, 255, 255, 0.55);
-  border-radius: 50% 50% 45% 45%;
-}
-
-.front-ear-left {
-  position: absolute;
-  width: 100rpx;
-  height: 140rpx;
-  left: 60rpx;
-  top: 20rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 50% 50% 30% 30%;
-  transform: rotate(-20deg);
-}
-
-.front-ear-right {
-  position: absolute;
-  width: 100rpx;
-  height: 140rpx;
-  right: 60rpx;
-  top: 20rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 50% 50% 30% 30%;
-  transform: rotate(20deg);
-}
-
-.front-eye-left {
-  position: absolute;
-  width: 50rpx;
-  height: 40rpx;
-  left: 150rpx;
-  top: 220rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-}
-
-.front-eye-right {
-  position: absolute;
-  width: 50rpx;
-  height: 40rpx;
-  right: 150rpx;
-  top: 220rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-}
-
-.front-nose {
-  position: absolute;
-  width: 60rpx;
-  height: 50rpx;
-  left: 50%;
-  top: 320rpx;
-  transform: translateX(-50%);
-  border: 4rpx dashed rgba(16, 185, 129, 0.7);
-  border-radius: 40% 40% 50% 50%;
-}
-
-/* ===== 侧面照引导（优化版） ===== */
-.dog-side-outline {
-  width: 100%;
-  height: 100%;
-  position: relative;
-}
-
-/* 身体主体 - 椭圆形躯干 */
-.side-body {
-  position: absolute;
-  width: 280rpx;
-  height: 180rpx;
-  left: 50%;
-  top: 42%;
-  transform: translate(-50%, -50%);
-  border: 4rpx dashed rgba(255, 255, 255, 0.5);
-  border-radius: 45% 42% 42% 45%;
-}
-
-/* 头部 - 略小于身体的圆 */
-.side-head {
-  position: absolute;
-  width: 140rpx;
-  height: 135rpx;
-  left: 38rpx;
-  top: 42rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.6);
-  border-radius: 52% 48% 42% 50%;
-}
-
-/* 嘴巴 - 三角形延伸 */
-.side-mouth {
-  position: absolute;
-  width: 70rpx;
-  height: 50rpx;
-  left: 12rpx;
-  top: 120rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 50% 10% 40% 50%;
-}
-
-/* 耳朵 - 竖起的三角 */
-.side-ear {
-  position: absolute;
-  width: 60rpx;
-  height: 90rpx;
-  left: 100rpx;
-  top: 0rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.4);
-  border-radius: 50% 50% 20% 30%;
-  transform: rotate(10deg);
-}
-
-/* 颈部连接线 */
-.side-neck {
-  position: absolute;
-  width: 80rpx;
-  height: 80rpx;
-  left: 130rpx;
-  top: 90rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.25);
-  border-radius: 20% 60% 40% 20%;
-}
-
-/* 尾巴 - 上翘的弧线 */
-.side-tail {
-  position: absolute;
-  width: 60rpx;
-  height: 110rpx;
-  right: 50rpx;
-  top: 32rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 80% 20% 20% 50%;
-  transform: rotate(-15deg);
-  border-bottom: none;
-}
-
-/* 前腿 - 左前 */
-.side-leg-fl {
-  position: absolute;
-  width: 36rpx;
-  height: 130rpx;
-  left: 150rpx;
-  bottom: 10rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 20rpx 20rpx 10rpx 10rpx;
-}
-
-/* 前腿 - 右前 */
-.side-leg-fr {
-  position: absolute;
-  width: 36rpx;
-  height: 130rpx;
-  left: 198rpx;
-  bottom: 10rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.25);
-  border-radius: 20rpx 20rpx 10rpx 10rpx;
-}
-
-/* 后腿 - 左后 */
-.side-leg-bl {
-  position: absolute;
-  width: 40rpx;
-  height: 120rpx;
-  right: 130rpx;
-  bottom: 10rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 20rpx 20rpx 10rpx 10rpx;
-}
-
-/* 后腿 - 右后 */
-.side-leg-br {
-  position: absolute;
-  width: 40rpx;
-  height: 120rpx;
-  right: 100rpx;
-  bottom: 10rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.25);
-  border-radius: 20rpx 20rpx 10rpx 10rpx;
-}
-
-/* ===== 鼻纹照引导 ===== */
-.nose-circle-outer {
-  width: 360rpx;
-  height: 360rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.nose-circle-inner {
-  width: 200rpx;
-  height: 200rpx;
-  border: 4rpx solid rgba(16, 185, 129, 0.7);
-  border-radius: 50%;
-  position: relative;
-}
-
-.nose-cross-h {
-  position: absolute;
-  width: 100%;
-  height: 2rpx;
-  top: 50%;
-  left: 0;
-  background: rgba(16, 185, 129, 0.4);
-}
-
-.nose-cross-v {
-  position: absolute;
-  width: 2rpx;
-  height: 100%;
-  left: 50%;
-  top: 0;
-  background: rgba(16, 185, 129, 0.4);
 }
 </style>
