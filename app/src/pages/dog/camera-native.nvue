@@ -7,7 +7,7 @@
       :device-position="devicePosition"
       flash="off"
       @error="handleCameraError"
-    />
+    ></camera>
 
     <view v-if="!capturedImage" class="overlay">
       <view class="top-bar">
@@ -87,40 +87,42 @@
 </template>
 
 <script>
-import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { defineComponent } from 'vue'
 
-// nvue + esbuild：使用 export default { setup } 生成标准默认导出（避免 Options API + onLoad 合并异常）
-export default {
-  setup() {
-    const mode = ref('front')
-    const devicePosition = ref('back')
-    const capturedImage = ref('')
-
-    const modeLabel = computed(() => {
+// nvue 编译器会错误地去掉 export default（见 vite.config.ts 中的补丁）。此处仍写标准写法，由构建时自动补全 default 导出。
+export default defineComponent({
+  name: 'CameraNativePage',
+  data() {
+    return {
+      mode: 'front',
+      devicePosition: 'back',
+      capturedImage: ''
+    }
+  },
+  onLoad(options) {
+    if (options && options.mode) {
+      this.mode = options.mode
+    }
+  },
+  computed: {
+    modeLabel() {
       const map = { front: '正面照', side: '侧面照', nose: '鼻纹照' }
-      return map[mode.value] || '拍摄照片'
-    })
-
-    const hintMain = computed(() => {
-      if (mode.value === 'front') return '请让狗狗正面对准轮廓，确保五官清晰'
-      if (mode.value === 'side') return '请拍摄狗狗完整侧面，包含头部、身体和四肢'
+      return map[this.mode] || '拍摄照片'
+    },
+    hintMain() {
+      if (this.mode === 'front') return '请让狗狗正面对准轮廓，确保五官清晰'
+      if (this.mode === 'side') return '请拍摄狗狗完整侧面，包含头部、身体和四肢'
       return '请将鼻子对准中心圆圈，保持 10-15cm 距离'
-    })
-
-    onLoad((options) => {
-      if (options && options.mode) {
-        mode.value = options.mode
-      }
-    })
-
-    const openSystemCamera = () => {
+    }
+  },
+  methods: {
+    openSystemCamera() {
       uni.chooseImage({
         count: 1,
         sizeType: ['compressed'],
         sourceType: ['camera'],
         success: (res) => {
-          capturedImage.value = res.tempFilePaths[0]
+          this.capturedImage = res.tempFilePaths[0]
         },
         fail: (err) => {
           if (err && err.errMsg && !err.errMsg.includes('cancel')) {
@@ -128,79 +130,56 @@ export default {
           }
         }
       })
-    }
-
-    const takePhoto = () => {
+    },
+    takePhoto() {
       try {
         const ctx = uni.createCameraContext('dogNativeCamera')
         ctx.takePhoto({
           quality: 'high',
           success: (res) => {
             if (res && res.tempImagePath) {
-              capturedImage.value = res.tempImagePath
+              this.capturedImage = res.tempImagePath
             }
           },
           fail: () => {
-            openSystemCamera()
+            this.openSystemCamera()
           }
         })
       } catch (e) {
-        openSystemCamera()
+        this.openSystemCamera()
       }
-    }
-
-    const chooseFromAlbum = () => {
+    },
+    chooseFromAlbum() {
       uni.chooseImage({
         count: 1,
         sizeType: ['compressed'],
         sourceType: ['album'],
         success: (res) => {
-          capturedImage.value = res.tempFilePaths[0]
+          this.capturedImage = res.tempFilePaths[0]
         }
       })
-    }
-
-    const switchCamera = () => {
-      devicePosition.value = devicePosition.value === 'back' ? 'front' : 'back'
-    }
-
-    const retake = () => {
-      capturedImage.value = ''
-    }
-
-    const confirmPhoto = () => {
-      uni.$emit('cameraCapture', { mode: mode.value, imagePath: capturedImage.value })
+    },
+    switchCamera() {
+      this.devicePosition = this.devicePosition === 'back' ? 'front' : 'back'
+    },
+    retake() {
+      this.capturedImage = ''
+    },
+    confirmPhoto() {
+      uni.$emit('cameraCapture', { mode: this.mode, imagePath: this.capturedImage })
       setTimeout(() => {
         uni.navigateBack()
       }, 100)
-    }
-
-    const goBack = () => {
+    },
+    goBack() {
       uni.navigateBack()
-    }
-
-    const handleCameraError = () => {
+    },
+    handleCameraError() {
       uni.showToast({ title: '相机预览不可用，已切换系统相机', icon: 'none' })
-      openSystemCamera()
-    }
-
-    return {
-      mode,
-      devicePosition,
-      capturedImage,
-      modeLabel,
-      hintMain,
-      takePhoto,
-      openSystemCamera,
-      chooseFromAlbum,
-      switchCamera,
-      retake,
-      confirmPhoto,
-      goBack,
-      handleCameraError
+      this.openSystemCamera()
     }
   }
-}
+})
 </script>
 
 <style>
