@@ -1,0 +1,610 @@
+<template>
+  <view class="page">
+    <camera
+      v-if="!capturedImage"
+      id="dogNativeCamera"
+      class="camera-view"
+      :device-position="devicePosition"
+      flash="off"
+      @error="handleCameraError"
+    />
+
+    <view v-if="!capturedImage" class="overlay">
+      <view class="top-bar">
+        <view class="icon-btn" @click="goBack">
+          <text class="icon-text">×</text>
+        </view>
+        <text class="title">{{ modeLabel }}</text>
+        <view class="icon-btn ghost"></view>
+      </view>
+
+      <view class="mode-pill">
+        <text class="mode-pill-text">{{ modeLabel }}</text>
+      </view>
+
+      <view class="guide-wrap">
+        <view v-if="mode === 'front'" class="front-outline">
+          <view class="front-head"></view>
+          <view class="front-ear front-ear-left"></view>
+          <view class="front-ear front-ear-right"></view>
+          <view class="front-eye front-eye-left"></view>
+          <view class="front-eye front-eye-right"></view>
+          <view class="front-nose"></view>
+        </view>
+
+        <view v-if="mode === 'side'" class="side-outline">
+          <view class="side-head"></view>
+          <view class="side-mouth"></view>
+          <view class="side-ear"></view>
+          <view class="side-neck"></view>
+          <view class="side-body"></view>
+          <view class="side-tail"></view>
+          <view class="side-leg side-leg-fl"></view>
+          <view class="side-leg side-leg-fr"></view>
+          <view class="side-leg side-leg-bl"></view>
+          <view class="side-leg side-leg-br"></view>
+        </view>
+
+        <view v-if="mode === 'nose'" class="nose-outline">
+          <view class="nose-outer">
+            <view class="nose-inner">
+              <view class="nose-cross-h"></view>
+              <view class="nose-cross-v"></view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="hint-box">
+        <text class="hint-text">{{ hintMain }}</text>
+      </view>
+
+      <view class="controls">
+        <view class="small-btn" @click="chooseFromAlbum">
+          <text class="small-btn-text">相册</text>
+        </view>
+        <view class="capture-btn" @click="takePhoto">
+          <view class="capture-inner"></view>
+        </view>
+        <view class="small-btn" @click="switchCamera">
+          <text class="small-btn-text">切换</text>
+        </view>
+      </view>
+    </view>
+
+    <view v-if="capturedImage" class="preview">
+      <image :src="capturedImage" class="preview-image" mode="aspectFit"></image>
+      <view class="preview-actions">
+        <view class="preview-btn preview-btn-secondary" @click="retake">
+          <text class="preview-btn-text">重新拍照</text>
+        </view>
+        <view class="preview-btn preview-btn-primary" @click="confirmPhoto">
+          <text class="preview-btn-text">使用此照片</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+
+const mode = ref<'front' | 'side' | 'nose'>('front')
+const devicePosition = ref<'back' | 'front'>('back')
+const capturedImage = ref('')
+
+const modeLabel = computed(() => {
+  const map: Record<string, string> = {
+    front: '正面照',
+    side: '侧面照',
+    nose: '鼻纹照'
+  }
+  return map[mode.value] || '拍摄照片'
+})
+
+const hintMain = computed(() => {
+  if (mode.value === 'front') return '请让狗狗正面对准轮廓，确保五官清晰'
+  if (mode.value === 'side') return '请拍摄狗狗完整侧面，包含头部、身体和四肢'
+  return '请将鼻子对准中心圆圈，保持 10-15cm 距离'
+})
+
+const takePhoto = () => {
+  try {
+    const ctx = (uni as any).createCameraContext('dogNativeCamera')
+    ctx.takePhoto({
+      quality: 'high',
+      success: (res: any) => {
+        if (res?.tempImagePath) {
+          capturedImage.value = res.tempImagePath
+        }
+      },
+      fail: () => {
+        openSystemCamera()
+      }
+    })
+  } catch (e) {
+    openSystemCamera()
+  }
+}
+
+const openSystemCamera = () => {
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['camera'],
+    success: (res) => {
+      capturedImage.value = res.tempFilePaths[0]
+    },
+    fail: (err: any) => {
+      if (err?.errMsg && !err.errMsg.includes('cancel')) {
+        uni.showToast({ title: '无法打开相机', icon: 'none' })
+      }
+    }
+  })
+}
+
+const chooseFromAlbum = () => {
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['album'],
+    success: (res) => {
+      capturedImage.value = res.tempFilePaths[0]
+    }
+  })
+}
+
+const switchCamera = () => {
+  devicePosition.value = devicePosition.value === 'back' ? 'front' : 'back'
+}
+
+const retake = () => {
+  capturedImage.value = ''
+}
+
+const confirmPhoto = () => {
+  uni.$emit('cameraCapture', { mode: mode.value, imagePath: capturedImage.value })
+  setTimeout(() => {
+    uni.navigateBack()
+  }, 100)
+}
+
+const goBack = () => {
+  uni.navigateBack()
+}
+
+const handleCameraError = () => {
+  uni.showToast({ title: '相机预览不可用，已切换系统相机', icon: 'none' })
+  openSystemCamera()
+}
+
+onLoad((options) => {
+  if (options?.mode) {
+    mode.value = options.mode as 'front' | 'side' | 'nose'
+  }
+})
+</script>
+
+<style scoped>
+.page {
+  flex: 1;
+  background-color: #000000;
+}
+
+.camera-view {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.top-bar {
+  position: absolute;
+  left: 0;
+  top: 70rpx;
+  right: 0;
+  height: 88rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 30rpx;
+  padding-right: 30rpx;
+}
+
+.icon-btn {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 36rpx;
+  background-color: rgba(0, 0, 0, 0.35);
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn.ghost {
+  opacity: 0;
+}
+
+.icon-text {
+  color: #ffffff;
+  font-size: 40rpx;
+}
+
+.title {
+  color: #ffffff;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.mode-pill {
+  position: absolute;
+  top: 180rpx;
+  left: 0;
+  right: 0;
+  align-items: center;
+}
+
+.mode-pill-text {
+  color: #ffffff;
+  font-size: 28rpx;
+  padding-top: 10rpx;
+  padding-bottom: 10rpx;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  background-color: rgba(0, 0, 0, 0.4);
+  border-radius: 30rpx;
+}
+
+.guide-wrap {
+  position: absolute;
+  top: 260rpx;
+  left: 0;
+  right: 0;
+  height: 520rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.front-outline {
+  width: 500rpx;
+  height: 440rpx;
+}
+
+.front-head {
+  position: absolute;
+  left: 100rpx;
+  top: 40rpx;
+  width: 300rpx;
+  height: 340rpx;
+  border-width: 4rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.78);
+  border-radius: 170rpx;
+}
+
+.front-ear {
+  position: absolute;
+  width: 90rpx;
+  height: 120rpx;
+  top: 0;
+  border-width: 3rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.55);
+  border-radius: 60rpx;
+}
+
+.front-ear-left {
+  left: 70rpx;
+}
+
+.front-ear-right {
+  right: 70rpx;
+}
+
+.front-eye {
+  position: absolute;
+  top: 200rpx;
+  width: 44rpx;
+  height: 36rpx;
+  border-width: 3rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.45);
+  border-radius: 22rpx;
+}
+
+.front-eye-left {
+  left: 170rpx;
+}
+
+.front-eye-right {
+  right: 170rpx;
+}
+
+.front-nose {
+  position: absolute;
+  left: 222rpx;
+  top: 290rpx;
+  width: 56rpx;
+  height: 46rpx;
+  border-width: 4rpx;
+  border-style: dashed;
+  border-color: rgba(16, 185, 129, 0.95);
+  border-radius: 24rpx;
+}
+
+.side-outline {
+  width: 520rpx;
+  height: 400rpx;
+}
+
+.side-body {
+  position: absolute;
+  left: 130rpx;
+  top: 140rpx;
+  width: 260rpx;
+  height: 170rpx;
+  border-width: 4rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.7);
+  border-radius: 90rpx;
+}
+
+.side-head {
+  position: absolute;
+  left: 80rpx;
+  top: 60rpx;
+  width: 130rpx;
+  height: 125rpx;
+  border-width: 4rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.78);
+  border-radius: 70rpx;
+}
+
+.side-mouth {
+  position: absolute;
+  left: 40rpx;
+  top: 130rpx;
+  width: 65rpx;
+  height: 48rpx;
+  border-width: 3rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.45);
+  border-radius: 24rpx;
+}
+
+.side-ear {
+  position: absolute;
+  left: 135rpx;
+  top: 20rpx;
+  width: 55rpx;
+  height: 85rpx;
+  border-width: 3rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.55);
+  border-radius: 40rpx;
+}
+
+.side-neck {
+  position: absolute;
+  left: 155rpx;
+  top: 100rpx;
+  width: 70rpx;
+  height: 70rpx;
+  border-width: 3rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.38);
+  border-radius: 22rpx;
+}
+
+.side-tail {
+  position: absolute;
+  right: 70rpx;
+  top: 50rpx;
+  width: 55rpx;
+  height: 100rpx;
+  border-width: 3rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.45);
+  border-radius: 50rpx;
+}
+
+.side-leg {
+  position: absolute;
+  bottom: 20rpx;
+  width: 34rpx;
+  border-width: 3rpx;
+  border-style: dashed;
+  border-radius: 16rpx;
+}
+
+.side-leg-fl {
+  left: 200rpx;
+  height: 120rpx;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.side-leg-fr {
+  left: 242rpx;
+  height: 120rpx;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.side-leg-bl {
+  right: 150rpx;
+  height: 110rpx;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.side-leg-br {
+  right: 115rpx;
+  height: 110rpx;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.nose-outline {
+  width: 340rpx;
+  height: 340rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.nose-outer {
+  width: 340rpx;
+  height: 340rpx;
+  border-width: 4rpx;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.62);
+  border-radius: 170rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.nose-inner {
+  width: 190rpx;
+  height: 190rpx;
+  border-width: 4rpx;
+  border-color: rgba(16, 185, 129, 0.9);
+  border-radius: 95rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.nose-cross-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 94rpx;
+  height: 2rpx;
+  background-color: rgba(16, 185, 129, 0.5);
+}
+
+.nose-cross-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 94rpx;
+  width: 2rpx;
+  background-color: rgba(16, 185, 129, 0.5);
+}
+
+.hint-box {
+  position: absolute;
+  left: 40rpx;
+  right: 40rpx;
+  bottom: 300rpx;
+  align-items: center;
+}
+
+.hint-text {
+  color: #ffffff;
+  font-size: 26rpx;
+  text-align: center;
+  padding-top: 14rpx;
+  padding-bottom: 14rpx;
+  padding-left: 22rpx;
+  padding-right: 22rpx;
+  background-color: rgba(0, 0, 0, 0.42);
+  border-radius: 12rpx;
+}
+
+.controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 70rpx;
+  height: 160rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+}
+
+.small-btn {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50rpx;
+  background-color: rgba(255, 255, 255, 0.2);
+  align-items: center;
+  justify-content: center;
+}
+
+.small-btn-text {
+  color: #ffffff;
+  font-size: 24rpx;
+}
+
+.capture-btn {
+  width: 150rpx;
+  height: 150rpx;
+  border-radius: 75rpx;
+  background-color: rgba(255, 255, 255, 0.35);
+  align-items: center;
+  justify-content: center;
+}
+
+.capture-inner {
+  width: 118rpx;
+  height: 118rpx;
+  border-radius: 59rpx;
+  background-color: #ffffff;
+}
+
+.preview {
+  flex: 1;
+  background-color: #000000;
+}
+
+.preview-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 180rpx;
+}
+
+.preview-actions {
+  position: absolute;
+  left: 30rpx;
+  right: 30rpx;
+  bottom: 40rpx;
+  height: 110rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.preview-btn {
+  width: 330rpx;
+  height: 96rpx;
+  border-radius: 48rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-btn-secondary {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-width: 2rpx;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.preview-btn-primary {
+  background-color: #2563eb;
+}
+
+.preview-btn-text {
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+</style>
