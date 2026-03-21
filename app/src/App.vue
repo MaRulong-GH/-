@@ -27,6 +27,8 @@ onHide(() => {
 </script>
 
 <style>
+/* nvue 页面不支持 body/:root/伪类等全局选择器，避免被 nvue-css 插件编译报错 */
+/* #ifndef APP-NVUE */
 /* 全局样式 */
 page {
   background-color: #f5f5f5;
@@ -158,4 +160,5 @@ page {
   font-size: 30rpx;
   box-sizing: border-box;
 }
+/* #endif */
 </style>

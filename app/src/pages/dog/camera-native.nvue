@@ -86,104 +86,97 @@
   </view>
 </template>
 
-<script setup lang="ts">
-import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-
-const mode = ref<'front' | 'side' | 'nose'>('front')
-const devicePosition = ref<'back' | 'front'>('back')
-const capturedImage = ref('')
-
-const modeLabel = computed(() => {
-  const map: Record<string, string> = {
-    front: '正面照',
-    side: '侧面照',
-    nose: '鼻纹照'
-  }
-  return map[mode.value] || '拍摄照片'
-})
-
-const hintMain = computed(() => {
-  if (mode.value === 'front') return '请让狗狗正面对准轮廓，确保五官清晰'
-  if (mode.value === 'side') return '请拍摄狗狗完整侧面，包含头部、身体和四肢'
-  return '请将鼻子对准中心圆圈，保持 10-15cm 距离'
-})
-
-const takePhoto = () => {
-  try {
-    const ctx = (uni as any).createCameraContext('dogNativeCamera')
-    ctx.takePhoto({
-      quality: 'high',
-      success: (res: any) => {
-        if (res?.tempImagePath) {
-          capturedImage.value = res.tempImagePath
-        }
-      },
-      fail: () => {
-        openSystemCamera()
-      }
-    })
-  } catch (e) {
-    openSystemCamera()
-  }
-}
-
-const openSystemCamera = () => {
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['camera'],
-    success: (res) => {
-      capturedImage.value = res.tempFilePaths[0]
+<script>
+// nvue 对 <script setup> 支持不完整，需使用 export default 供打包器生成默认导出
+export default {
+  data() {
+    return {
+      mode: 'front',
+      devicePosition: 'back',
+      capturedImage: ''
+    }
+  },
+  computed: {
+    modeLabel() {
+      const map = { front: '正面照', side: '侧面照', nose: '鼻纹照' }
+      return map[this.mode] || '拍摄照片'
     },
-    fail: (err: any) => {
-      if (err?.errMsg && !err.errMsg.includes('cancel')) {
-        uni.showToast({ title: '无法打开相机', icon: 'none' })
+    hintMain() {
+      if (this.mode === 'front') return '请让狗狗正面对准轮廓，确保五官清晰'
+      if (this.mode === 'side') return '请拍摄狗狗完整侧面，包含头部、身体和四肢'
+      return '请将鼻子对准中心圆圈，保持 10-15cm 距离'
+    }
+  },
+  onLoad(options) {
+    if (options && options.mode) {
+      this.mode = options.mode
+    }
+  },
+  methods: {
+    takePhoto() {
+      try {
+        const ctx = uni.createCameraContext('dogNativeCamera')
+        ctx.takePhoto({
+          quality: 'high',
+          success: (res) => {
+            if (res && res.tempImagePath) {
+              this.capturedImage = res.tempImagePath
+            }
+          },
+          fail: () => {
+            this.openSystemCamera()
+          }
+        })
+      } catch (e) {
+        this.openSystemCamera()
       }
+    },
+    openSystemCamera() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['camera'],
+        success: (res) => {
+          this.capturedImage = res.tempFilePaths[0]
+        },
+        fail: (err) => {
+          if (err && err.errMsg && !err.errMsg.includes('cancel')) {
+            uni.showToast({ title: '无法打开相机', icon: 'none' })
+          }
+        }
+      })
+    },
+    chooseFromAlbum() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album'],
+        success: (res) => {
+          this.capturedImage = res.tempFilePaths[0]
+        }
+      })
+    },
+    switchCamera() {
+      this.devicePosition = this.devicePosition === 'back' ? 'front' : 'back'
+    },
+    retake() {
+      this.capturedImage = ''
+    },
+    confirmPhoto() {
+      uni.$emit('cameraCapture', { mode: this.mode, imagePath: this.capturedImage })
+      setTimeout(() => {
+        uni.navigateBack()
+      }, 100)
+    },
+    goBack() {
+      uni.navigateBack()
+    },
+    handleCameraError() {
+      uni.showToast({ title: '相机预览不可用，已切换系统相机', icon: 'none' })
+      this.openSystemCamera()
     }
-  })
-}
-
-const chooseFromAlbum = () => {
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['album'],
-    success: (res) => {
-      capturedImage.value = res.tempFilePaths[0]
-    }
-  })
-}
-
-const switchCamera = () => {
-  devicePosition.value = devicePosition.value === 'back' ? 'front' : 'back'
-}
-
-const retake = () => {
-  capturedImage.value = ''
-}
-
-const confirmPhoto = () => {
-  uni.$emit('cameraCapture', { mode: mode.value, imagePath: capturedImage.value })
-  setTimeout(() => {
-    uni.navigateBack()
-  }, 100)
-}
-
-const goBack = () => {
-  uni.navigateBack()
-}
-
-const handleCameraError = () => {
-  uni.showToast({ title: '相机预览不可用，已切换系统相机', icon: 'none' })
-  openSystemCamera()
-}
-
-onLoad((options) => {
-  if (options?.mode) {
-    mode.value = options.mode as 'front' | 'side' | 'nose'
   }
-})
+}
 </script>
 
 <style scoped>
@@ -473,6 +466,7 @@ onLoad((options) => {
   width: 190rpx;
   height: 190rpx;
   border-width: 4rpx;
+  border-style: solid;
   border-color: rgba(16, 185, 129, 0.9);
   border-radius: 95rpx;
   align-items: center;
@@ -595,6 +589,7 @@ onLoad((options) => {
 .preview-btn-secondary {
   background-color: rgba(255, 255, 255, 0.16);
   border-width: 2rpx;
+  border-style: solid;
   border-color: rgba(255, 255, 255, 0.3);
 }
 
