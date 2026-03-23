@@ -3,10 +3,10 @@
  */
 
 // API基础地址（根据环境配置）
-export const BASE_URL = 'http://localhost:8080/api/v1'
+export const BASE_URL = 'http://192.168.0.33:8080/api/v1'
 
 // 静态资源基础地址（包含 context-path）
-export const STATIC_URL = 'http://localhost:8080/api/v1'
+export const STATIC_URL = 'http://192.168.0.33:8080/api/v1'
 
 /**
  * 获取完整的图片URL

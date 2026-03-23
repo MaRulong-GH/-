@@ -168,12 +168,8 @@ const openCamera = (mode: 'front' | 'side' | 'nose') => {
     itemList: ['拍摄照片', '从相册选择'],
     success: (res) => {
       if (res.tapIndex === 0) {
-        let cameraUrl = `/pages/dog/camera?mode=${mode}`
-        // App 端走 nvue 原生相机页，稳定支持实时取景 + 轮廓叠加
-        // #ifdef APP-PLUS
-        cameraUrl = `/pages/dog/camera-native?mode=${mode}`
-        // #endif
-        uni.navigateTo({ url: cameraUrl })
+        // 暂时固定使用稳定的 camera.vue：避免 camera-native.nvue 在你当前编译链路下白屏。
+        uni.navigateTo({ url: `/pages/dog/camera?mode=${mode}` })
       } else if (res.tapIndex === 1) {
         chooseFromAlbum(mode)
       }

@@ -1,13 +1,7 @@
 <template>
   <view class="page">
-    <camera
-      v-if="!capturedImage"
-      id="dogNativeCamera"
-      class="camera-view"
-      :device-position="devicePosition"
-      flash="off"
-      @error="handleCameraError"
-    ></camera>
+    <!-- 临时占位：用于验证 nvue 模板是否能正常编译 render（避免 <camera> 导致编译失败） -->
+    <view v-if="!capturedImage" class="camera-view" />
 
     <view v-if="!capturedImage" class="overlay">
       <view class="top-bar">
@@ -89,7 +83,6 @@
 <script>
 import { defineComponent } from 'vue'
 
-// nvue 编译器会错误地去掉 export default（见 vite.config.ts 中的补丁）。此处仍写标准写法，由构建时自动补全 default 导出。
 export default defineComponent({
   name: 'CameraNativePage',
   data() {
@@ -139,6 +132,8 @@ export default defineComponent({
           success: (res) => {
             if (res && res.tempImagePath) {
               this.capturedImage = res.tempImagePath
+            } else {
+              this.openSystemCamera()
             }
           },
           fail: () => {

@@ -4,17 +4,16 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
 import uni from '@dcloudio/vite-plugin-uni'
 
-/** nvue 编译器会把 export default defineComponent 错误地变成裸 defineComponent()，esbuild 需要 default 导出 */
+/** nvue 编译器会把 export default defineComponent(...) 变成裸 defineComponent(...)，补回 export default */
 function patchNvueCameraNativeDefaultExport(): Plugin {
-  const marker = 'defineComponent({'
   const needPatch = (code: string) =>
-    code.includes(marker) && !/\bexport\s+default\b/.test(code)
+    code.includes('defineComponent(') && !/\bexport\s+default\b/.test(code)
 
   const patchCode = (code: string) => {
     if (!needPatch(code)) return code
     return code.replace(
-      /^(\s*import\s*\{\s*defineComponent\s*\}\s*from\s*["']vue["']\s*;\s*\n)(\s*)defineComponent\s*\(\s*\{/m,
-      '$1$2export default defineComponent({'
+      /^(\s*)defineComponent\s*\(\s*\{/m,
+      '$1export default defineComponent({'
     )
   }
 

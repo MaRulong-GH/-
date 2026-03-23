@@ -1,589 +1,507 @@
 <template>
-  <!--
-    不使用 <camera> 组件：App 真机 Vue3 + webview 下原生 camera 与 Vue DOM 冲突，
-    会报 appendChild 错误。轮廓引导 + 系统相机(chooseImage) 是唯一稳定方案。
-  -->
   <view class="camera-page">
-    <view class="camera-stage" v-if="!capturedImage">
-      <!-- 取景区占位（深色背景 + 轮廓，模拟取景框） -->
-      <view class="preview-placeholder">
-        <view class="guide-overlay">
-          <view class="mode-pill">
-            <text class="mode-pill-text">{{ modeLabel }}</text>
-          </view>
+    <!-- ========== 实时取景 + 轮廓引导 ========== -->
+    <view v-if="!capturedImage" class="camera-stage">
+      <!-- renderjs 注入 video + SVG 的容器 -->
+      <view
+        id="cameraBox"
+        class="camera-box"
+        :prop="cameraCmd"
+        :change:prop="cam.onCmd"
+      />
 
-          <view class="guide-center" v-show="mode === 'front'">
-            <view class="dog-front-outline">
-              <view class="front-head"></view>
-              <view class="front-ear-left"></view>
-              <view class="front-ear-right"></view>
-              <view class="front-eye-left"></view>
-              <view class="front-eye-right"></view>
-              <view class="front-nose"></view>
-            </view>
-          </view>
-
-          <view class="guide-center" v-show="mode === 'side'">
-            <view class="dog-side-outline">
-              <view class="side-body"></view>
-              <view class="side-head"></view>
-              <view class="side-mouth"></view>
-              <view class="side-ear"></view>
-              <view class="side-neck"></view>
-              <view class="side-tail"></view>
-              <view class="side-leg-fl"></view>
-              <view class="side-leg-fr"></view>
-              <view class="side-leg-bl"></view>
-              <view class="side-leg-br"></view>
-            </view>
-          </view>
-
-          <view class="guide-center" v-show="mode === 'nose'">
-            <view class="nose-circle-outer">
-              <view class="nose-circle-inner">
-                <view class="nose-cross-h"></view>
-                <view class="nose-cross-v"></view>
-              </view>
-            </view>
-          </view>
-
-          <view class="hint-bar">
-            <text class="hint-text">{{ hintMain }}</text>
-          </view>
+      <!-- 顶部栏 -->
+      <view class="top-bar">
+        <view class="tb-back" @click="goBack">
+          <text class="tb-x">✕</text>
         </view>
+        <text class="tb-title">{{ modeLabel }}</text>
+        <view class="tb-spacer" />
       </view>
 
-      <view class="top-bar-float">
-        <view class="top-back" @click="goBack">
-          <text class="top-back-text">✕</text>
-        </view>
-        <text class="top-title">{{ modeLabel }}</text>
-        <view class="top-placeholder"></view>
+      <!-- 模式标签 -->
+      <view class="mode-pill">
+        <text class="pill-text">{{ modeLabel }}</text>
       </view>
 
-      <view class="controls-float">
-        <view class="control-btn" @click="chooseFromAlbum">
-          <text class="btn-icon">🖼</text>
+      <!-- 提示文字 -->
+      <view class="hint-bar">
+        <text class="hint-text">{{ hintText }}</text>
+      </view>
+
+      <!-- 底部控制栏 -->
+      <view class="ctrl-bar">
+        <view class="ctrl-side" @click="chooseFromAlbum">
+          <text class="ctrl-label">相册</text>
         </view>
-        <view class="capture-btn" @click="openSystemCamera">
-          <view class="capture-btn-inner"></view>
+        <view class="shutter" @click="doCapture">
+          <view class="shutter-inner" />
         </view>
-        <view class="control-btn placeholder-side"></view>
+        <view class="ctrl-side" @click="doSwitch">
+          <text class="ctrl-label">切换</text>
+        </view>
       </view>
     </view>
 
-    <view class="preview-area" v-if="capturedImage">
-      <image :src="capturedImage" mode="aspectFit" class="preview-image" />
-      <view class="preview-actions">
-        <view class="preview-btn retake" @click="retake">
-          <text class="preview-btn-text">重新拍照</text>
+    <!-- ========== 拍照预览 ========== -->
+    <view v-if="capturedImage" class="preview-stage">
+      <image :src="capturedImage" mode="aspectFit" class="preview-img" />
+      <view class="preview-bar">
+        <view class="pbtn pbtn-retake" @click="retake">
+          <text class="pbtn-text">重新拍照</text>
         </view>
-        <view class="preview-btn confirm" @click="confirmPhoto">
-          <text class="preview-btn-text">使用此照片</text>
+        <view class="pbtn pbtn-ok" @click="confirmPhoto">
+          <text class="pbtn-text">使用此照片</text>
         </view>
       </view>
     </view>
   </view>
 </template>
 
-<script setup lang="ts">
-import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-
-const mode = ref<'front' | 'side' | 'nose'>('front')
-const capturedImage = ref('')
-const launching = ref(false)
-
-const modeLabel = computed(() => {
-  const map: Record<string, string> = { front: '正面照', side: '侧面照', nose: '鼻纹照' }
-  return map[mode.value] || '拍照'
-})
-
-const hintMain = computed(() => {
-  if (mode.value === 'front') return '对齐虚线轮廓后，点击下方白色按钮打开相机拍摄'
-  if (mode.value === 'side') return '对齐侧面轮廓后，点击下方白色按钮打开相机拍摄'
-  return '对准鼻部圆圈后，点击下方白色按钮打开相机拍摄'
-})
-
-const openSystemCamera = () => {
-  if (launching.value) return
-  launching.value = true
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['camera'],
-    success: (res) => {
-      capturedImage.value = res.tempFilePaths[0]
-      launching.value = false
-    },
-    fail: (err: any) => {
-      launching.value = false
-      if (err?.errMsg && !err.errMsg.includes('cancel')) {
-        uni.showToast({ title: '无法打开相机，请检查权限', icon: 'none' })
-      }
+<!-- ===================== 逻辑层 ===================== -->
+<script>
+export default {
+  data() {
+    return {
+      mode: 'front',
+      capturedImage: '',
+      cameraReady: false,
+      facing: 'environment',
+      cameraCmd: null,
+      failTimer: null,
+      releasingSystemCam: false
     }
-  })
-}
-
-const chooseFromAlbum = () => {
-  uni.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['album'],
-    success: (res) => {
-      capturedImage.value = res.tempFilePaths[0]
+  },
+  computed: {
+    modeLabel() {
+      return { front: '正面照', side: '侧面照', nose: '鼻纹照' }[this.mode] || '拍照'
     },
-    fail: (err: any) => {
-      if (err?.errMsg && !err.errMsg.includes('cancel')) {
-        uni.showToast({ title: '选择失败', icon: 'none' })
-      }
+    hintText() {
+      if (this.mode === 'front') return '请让狗狗正面对准轮廓，确保五官清晰'
+      if (this.mode === 'side') return '请拍摄狗狗完整侧面，包含头部、身体和四肢'
+      return '请将鼻子对准中心圆圈，保持 10-15cm 距离'
     }
-  })
-}
+  },
+  onLoad(options) {
+    if (options && options.mode) this.mode = options.mode
+  },
+  onReady() {
+    this.initCamera()
+  },
+  onUnload() {
+    clearTimeout(this.failTimer)
+    this.cameraCmd = { action: 'stop', ts: Date.now() }
+  },
+  methods: {
+    initCamera() {
+      this.cameraCmd = {
+        action: 'init',
+        mode: this.mode,
+        facingMode: this.facing,
+        ts: Date.now()
+      }
+      this.failTimer = setTimeout(() => {
+        if (!this.cameraReady) this.onCameraFail()
+      }, 3000)
+    },
+    onCameraReady() {
+      this.cameraReady = true
+      clearTimeout(this.failTimer)
+    },
+    onCameraFail() {
+      this.cameraReady = false
+      this.openSystemCamera()
+    },
+    onSnapshotReady(filePath) {
+      if (filePath) this.capturedImage = filePath
+    },
+    doCapture() {
+      if (this.cameraReady) {
+        this.cameraCmd = { action: 'snapshot', ts: Date.now() }
+      } else {
+        this.openSystemCamera()
+      }
+    },
+    doSwitch() {
+      this.facing = this.facing === 'environment' ? 'user' : 'environment'
+      this.cameraCmd = { action: 'switch', ts: Date.now() }
+    },
+    openSystemCamera() {
+      // 如果渲染层已经打开过 getUserMedia，必须先释放，否则系统相机会拿不到摄像头
+      if (this.releasingSystemCam) return
+      this.releasingSystemCam = true
+      clearTimeout(this.failTimer)
 
-const retake = () => {
-  capturedImage.value = ''
-  launching.value = false
-}
+      // 通知 renderjs 停掉视频流（释放摄像头）
+      this.cameraCmd = { action: 'stop', ts: Date.now() }
 
-const confirmPhoto = () => {
-  uni.$emit('cameraCapture', { mode: mode.value, imagePath: capturedImage.value })
-  setTimeout(() => {
-    uni.navigateBack()
-  }, 100)
-}
-
-const goBack = () => {
-  uni.navigateBack()
-}
-
-onLoad((options) => {
-  if (options?.mode) {
-    mode.value = options.mode as 'front' | 'side' | 'nose'
+      // 不要延时：部分端要求 chooseImage 必须在“点击手势”链路内触发
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['camera'],
+        success: (res) => {
+          this.capturedImage = res.tempFilePaths[0]
+          this.releasingSystemCam = false
+        },
+        fail: (err) => {
+          this.releasingSystemCam = false
+          if (err && err.errMsg && !err.errMsg.includes('cancel')) {
+            uni.showToast({ title: '无法打开相机', icon: 'none' })
+          }
+        },
+        complete: () => {
+          this.releasingSystemCam = false
+        }
+      })
+    },
+    chooseFromAlbum() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album'],
+        success: (res) => { this.capturedImage = res.tempFilePaths[0] }
+      })
+    },
+    retake() {
+      this.capturedImage = ''
+      this.cameraReady = false
+      this.$nextTick(() => this.initCamera())
+    },
+    confirmPhoto() {
+      uni.$emit('cameraCapture', { mode: this.mode, imagePath: this.capturedImage })
+      setTimeout(() => uni.navigateBack(), 100)
+    },
+    goBack() {
+      uni.navigateBack()
+    }
   }
-})
+}
+</script>
+
+<!-- ===================== 渲染层 (renderjs — 仅 App / H5 生效) ===================== -->
+<script module="cam" lang="renderjs">
+export default {
+  data() {
+    return {
+      videoEl: null,
+      stream: null,
+      facing: 'environment'
+    }
+  },
+  methods: {
+    /* ---------- 命令分发 ---------- */
+    async onCmd(cmd, _old, ownerVm) {
+      if (!cmd) return
+      try {
+        if (cmd.action === 'init')     await this.initCamera(cmd.mode, cmd.facingMode, ownerVm)
+        if (cmd.action === 'snapshot') this.takeSnapshot(ownerVm)
+        if (cmd.action === 'switch')   await this.switchCamera(ownerVm)
+        if (cmd.action === 'stop')     this.stopAll()
+      } catch (e) {
+        console.error('[cam renderjs]', e)
+      }
+    },
+
+    /* ---------- 初始化相机 ---------- */
+    async initCamera(mode, facingMode, ownerVm) {
+      const box = document.getElementById('cameraBox')
+      if (!box) return
+
+      while (box.firstChild) box.removeChild(box.firstChild)
+
+      const wrap = document.createElement('div')
+      wrap.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#000;'
+
+      // video
+      const video = document.createElement('video')
+      video.autoplay = true
+      video.setAttribute('playsinline', '')
+      video.setAttribute('webkit-playsinline', '')
+      video.muted = true
+      video.style.cssText = 'width:100%;height:100%;object-fit:cover;'
+      wrap.appendChild(video)
+      this.videoEl = video
+
+      // SVG 轮廓叠加层
+      const overlay = document.createElement('div')
+      overlay.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;'
+      overlay.innerHTML = this.buildSvg(mode)
+      wrap.appendChild(overlay)
+
+      box.appendChild(wrap)
+
+      this.facing = facingMode || 'environment'
+      try {
+        await this.startStream()
+        ownerVm.callMethod('onCameraReady')
+      } catch (e) {
+        console.error('getUserMedia fail:', e)
+        ownerVm.callMethod('onCameraFail')
+      }
+    },
+
+    /* ---------- 开启视频流 ---------- */
+    async startStream() {
+      this.stopStream()
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('getUserMedia not supported')
+      }
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: this.facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      })
+      if (this.videoEl) this.videoEl.srcObject = this.stream
+    },
+
+    stopStream() {
+      if (this.stream) {
+        this.stream.getTracks().forEach(function(t) { t.stop() })
+        this.stream = null
+      }
+    },
+
+    /* ---------- 切换前后摄像头 ---------- */
+    async switchCamera(ownerVm) {
+      this.facing = this.facing === 'environment' ? 'user' : 'environment'
+      try { await this.startStream() } catch (e) { console.error('switch fail', e) }
+    },
+
+    /* ---------- 快照 ---------- */
+    takeSnapshot(ownerVm) {
+      var video = this.videoEl
+      if (!video || !video.videoWidth) {
+        ownerVm.callMethod('onCameraFail')
+        return
+      }
+      var canvas = document.createElement('canvas')
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.92)
+
+      // App 端保存为临时文件
+      if (typeof plus !== 'undefined' && plus.nativeObj && plus.nativeObj.Bitmap) {
+        var bmpId = 'snap_' + Date.now()
+        var bmp = new plus.nativeObj.Bitmap(bmpId)
+        bmp.loadBase64Data(dataUrl, function() {
+          var fn = '_doc/camera_' + Date.now() + '.jpg'
+          bmp.save(fn, { overwrite: true, quality: 92 }, function(e) {
+            bmp.clear()
+            ownerVm.callMethod('onSnapshotReady', e.target)
+          }, function() {
+            bmp.clear()
+            ownerVm.callMethod('onSnapshotReady', dataUrl)
+          })
+        }, function() {
+          bmp.clear()
+          ownerVm.callMethod('onSnapshotReady', dataUrl)
+        })
+      } else {
+        ownerVm.callMethod('onSnapshotReady', dataUrl)
+      }
+    },
+
+    stopAll() {
+      this.stopStream()
+      if (this.videoEl) { this.videoEl.srcObject = null; this.videoEl = null }
+    },
+
+    /* ========== SVG 虚线轮廓 ========== */
+    buildSvg(mode) {
+      if (mode === 'front') return this.svgFront()
+      if (mode === 'side')  return this.svgSide()
+      return this.svgNose()
+    },
+
+    svgFront() {
+      return '<svg viewBox="0 0 500 440" style="width:88vw;max-width:600px;height:auto;">'
+        + '<ellipse cx="250" cy="230" rx="150" ry="170" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="2.5" stroke-dasharray="14 8"/>'
+        + '<ellipse cx="115" cy="60" rx="45" ry="60" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2" stroke-dasharray="12 7"/>'
+        + '<ellipse cx="385" cy="60" rx="45" ry="60" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2" stroke-dasharray="12 7"/>'
+        + '<ellipse cx="195" cy="220" rx="22" ry="18" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-dasharray="8 6"/>'
+        + '<ellipse cx="305" cy="220" rx="22" ry="18" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-dasharray="8 6"/>'
+        + '<ellipse cx="250" cy="310" rx="28" ry="23" fill="none" stroke="rgba(16,185,129,0.95)" stroke-width="2.5" stroke-dasharray="10 6"/>'
+        + '</svg>'
+    },
+
+    svgSide() {
+      return '<svg viewBox="60 0 460 400" style="width:125vw;max-width:950px;height:auto;">'
+        + '<path d="'
+        + 'M 75,185'
+        + ' C 70,155 92,118 125,102'
+        + ' C 142,94 148,62 160,44'
+        + ' C 174,28 180,74 183,98'
+        + ' L 200,96'
+        + ' Q 320,78 440,96'
+        + ' C 468,102 495,52 515,32'
+        + ' C 520,27 518,65 504,100'
+        + ' C 492,128 486,152 484,172'
+        + ' L 478,305'
+        + ' Q 476,338 468,355'
+        + ' L 452,355'
+        + ' Q 444,338 442,305'
+        + ' L 432,248'
+        + ' Q 365,275 295,275'
+        + ' L 238,305'
+        + ' Q 236,338 228,355'
+        + ' L 212,355'
+        + ' Q 204,338 202,305'
+        + ' L 192,248'
+        + ' C 158,232 122,214 100,200'
+        + ' C 80,190 75,185 75,185 Z'
+        + '" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="2.5" stroke-dasharray="14 8" stroke-linejoin="round"/>'
+        + '</svg>'
+    },
+
+    svgNose() {
+      return '<svg viewBox="0 0 340 340" style="width:55vw;max-width:340px;height:auto;">'
+        + '<circle cx="170" cy="170" r="165" fill="none" stroke="rgba(255,255,255,0.62)" stroke-width="3" stroke-dasharray="16 8"/>'
+        + '<circle cx="170" cy="170" r="93" fill="none" stroke="rgba(16,185,129,0.9)" stroke-width="3"/>'
+        + '<line x1="77" y1="170" x2="263" y2="170" stroke="rgba(16,185,129,0.5)" stroke-width="1.5"/>'
+        + '<line x1="170" y1="77" x2="170" y2="263" stroke="rgba(16,185,129,0.5)" stroke-width="1.5"/>'
+        + '</svg>'
+    }
+  }
+}
 </script>
 
 <style scoped>
 .camera-page {
-  min-height: 100vh;
-  background: #0f0f1a;
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  background: #000;
+  overflow: hidden;
 }
-
 .camera-stage {
   position: relative;
   width: 100%;
-  min-height: 100vh;
-}
-
-.preview-placeholder {
-  width: 100%;
   height: 100vh;
-  background: linear-gradient(180deg, #1a1a2e 0%, #0a0a12 100%);
-  position: relative;
 }
 
-.guide-overlay {
+/* renderjs 注入 video+SVG 的容器 */
+.camera-box {
   position: absolute;
-  left: 0;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
-  pointer-events: none;
+  left: 0; top: 0; right: 0; bottom: 0;
+  z-index: 1;
 }
 
-.mode-pill {
-  position: absolute;
-  top: 110rpx;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: center;
-}
-
-.mode-pill-text {
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font-size: 28rpx;
-  padding: 10rpx 36rpx;
-  border-radius: 30rpx;
-}
-
-.guide-center {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 480rpx;
-}
-
-.hint-bar {
-  position: absolute;
-  left: 40rpx;
-  right: 40rpx;
-  bottom: 280rpx;
-  display: flex;
-  justify-content: center;
-}
-
-.hint-text {
-  color: #fff;
-  font-size: 26rpx;
-  background: rgba(0, 0, 0, 0.45);
-  padding: 14rpx 24rpx;
-  border-radius: 12rpx;
-  text-align: center;
-}
-
-.dog-front-outline {
-  position: relative;
-  width: 500rpx;
-  height: 440rpx;
-}
-
-.front-head {
-  position: absolute;
-  width: 300rpx;
-  height: 340rpx;
-  left: 100rpx;
-  top: 40rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.75);
-  border-radius: 50%;
-}
-
-.front-ear-left {
-  position: absolute;
-  width: 90rpx;
-  height: 120rpx;
-  left: 70rpx;
-  top: 0;
-  border: 3rpx dashed rgba(255, 255, 255, 0.5);
-  border-radius: 50%;
-}
-
-.front-ear-right {
-  position: absolute;
-  width: 90rpx;
-  height: 120rpx;
-  right: 70rpx;
-  top: 0;
-  border: 3rpx dashed rgba(255, 255, 255, 0.5);
-  border-radius: 50%;
-}
-
-.front-eye-left {
-  position: absolute;
-  width: 44rpx;
-  height: 36rpx;
-  left: 170rpx;
-  top: 200rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
-}
-
-.front-eye-right {
-  position: absolute;
-  width: 44rpx;
-  height: 36rpx;
-  right: 170rpx;
-  top: 200rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
-}
-
-.front-nose {
-  position: absolute;
-  width: 56rpx;
-  height: 46rpx;
-  left: 222rpx;
-  top: 290rpx;
-  border: 4rpx dashed rgba(16, 185, 129, 0.9);
-  border-radius: 40%;
-}
-
-.dog-side-outline {
-  position: relative;
-  width: 520rpx;
-  height: 400rpx;
-}
-
-.side-body {
-  position: absolute;
-  width: 260rpx;
-  height: 170rpx;
-  left: 130rpx;
-  top: 140rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.65);
-  border-radius: 45%;
-}
-
-.side-head {
-  position: absolute;
-  width: 130rpx;
-  height: 125rpx;
-  left: 80rpx;
-  top: 60rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.75);
-  border-radius: 50%;
-}
-
-.side-mouth {
-  position: absolute;
-  width: 65rpx;
-  height: 48rpx;
-  left: 40rpx;
-  top: 130rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 40%;
-}
-
-.side-ear {
-  position: absolute;
-  width: 55rpx;
-  height: 85rpx;
-  left: 135rpx;
-  top: 20rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.5);
-  border-radius: 50%;
-}
-
-.side-neck {
-  position: absolute;
-  width: 70rpx;
-  height: 70rpx;
-  left: 155rpx;
-  top: 100rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 30%;
-}
-
-.side-tail {
-  position: absolute;
-  width: 55rpx;
-  height: 100rpx;
-  right: 70rpx;
-  top: 50rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
-}
-
-.side-leg-fl {
-  position: absolute;
-  width: 32rpx;
-  height: 120rpx;
-  left: 200rpx;
-  bottom: 20rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 16rpx;
-}
-
-.side-leg-fr {
-  position: absolute;
-  width: 32rpx;
-  height: 120rpx;
-  left: 242rpx;
-  bottom: 20rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 16rpx;
-}
-
-.side-leg-bl {
-  position: absolute;
-  width: 36rpx;
-  height: 110rpx;
-  right: 150rpx;
-  bottom: 20rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.45);
-  border-radius: 16rpx;
-}
-
-.side-leg-br {
-  position: absolute;
-  width: 36rpx;
-  height: 110rpx;
-  right: 115rpx;
-  bottom: 20rpx;
-  border: 3rpx dashed rgba(255, 255, 255, 0.35);
-  border-radius: 16rpx;
-}
-
-.nose-circle-outer {
-  width: 340rpx;
-  height: 340rpx;
-  border: 4rpx dashed rgba(255, 255, 255, 0.6);
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.nose-circle-inner {
-  width: 190rpx;
-  height: 190rpx;
-  border: 4rpx solid rgba(16, 185, 129, 0.85);
-  border-radius: 50%;
-  position: relative;
-}
-
-.nose-cross-h {
-  position: absolute;
-  width: 100%;
-  height: 2rpx;
-  top: 50%;
-  left: 0;
-  background: rgba(16, 185, 129, 0.5);
-}
-
-.nose-cross-v {
-  position: absolute;
-  width: 2rpx;
-  height: 100%;
-  left: 50%;
-  top: 0;
-  background: rgba(16, 185, 129, 0.5);
-}
-
-.top-bar-float {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+/* ---- 顶部栏 ---- */
+.top-bar {
+  position: fixed;
+  left: 0; top: 0; right: 0;
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 60rpx 30rpx 20rpx;
+  padding: 55rpx 30rpx 18rpx;
+  background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, transparent 100%);
 }
-
-.top-back {
-  width: 72rpx;
-  height: 72rpx;
-  background: rgba(0, 0, 0, 0.45);
+.tb-back {
+  width: 72rpx; height: 72rpx;
+  background: rgba(0,0,0,0.4);
   border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.tb-x { font-size: 34rpx; color: #fff; }
+.tb-title { font-size: 32rpx; font-weight: 600; color: #fff; }
+.tb-spacer { width: 72rpx; }
+
+/* ---- 模式胶囊 ---- */
+.mode-pill {
+  position: fixed;
+  top: 150rpx;
+  left: 0; right: 0;
+  z-index: 20;
   display: flex;
-  align-items: center;
   justify-content: center;
 }
-
-.top-back-text {
-  font-size: 32rpx;
+.pill-text {
+  background: rgba(0,0,0,0.5);
   color: #fff;
+  font-size: 26rpx;
+  padding: 8rpx 32rpx;
+  border-radius: 28rpx;
 }
 
-.top-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #fff;
-  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.8);
-}
-
-.top-placeholder {
-  width: 72rpx;
-}
-
-.controls-float {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+/* ---- 提示 ---- */
+.hint-bar {
+  position: fixed;
+  left: 40rpx; right: 40rpx;
+  bottom: 290rpx;
   z-index: 20;
-  height: 220rpx;
-  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  justify-content: center;
+}
+.hint-text {
+  color: #fff;
+  font-size: 25rpx;
+  background: rgba(0,0,0,0.5);
+  padding: 12rpx 22rpx;
+  border-radius: 10rpx;
+  text-align: center;
+}
+
+/* ---- 底部控制栏 ---- */
+.ctrl-bar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  height: 230rpx;
+  background: linear-gradient(0deg, rgba(0,0,0,0.8) 60%, transparent 100%);
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 0 60rpx 50rpx;
+  padding: 0 50rpx 45rpx;
+}
+.ctrl-side {
+  width: 100rpx; height: 100rpx;
+  border-radius: 50rpx;
+  background: rgba(255,255,255,0.18);
+  display: flex; align-items: center; justify-content: center;
+}
+.ctrl-label { color: #fff; font-size: 24rpx; }
+.shutter {
+  width: 150rpx; height: 150rpx;
+  border-radius: 75rpx;
+  background: rgba(255,255,255,0.3);
+  display: flex; align-items: center; justify-content: center;
+}
+.shutter-inner {
+  width: 118rpx; height: 118rpx;
+  border-radius: 59rpx;
+  background: #fff;
 }
 
-.control-btn {
-  width: 88rpx;
-  height: 88rpx;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.control-btn.placeholder-side {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.btn-icon {
-  font-size: 40rpx;
-  color: #fff;
-}
-
-.capture-btn {
-  width: 140rpx;
-  height: 140rpx;
-  background: rgba(255, 255, 255, 0.35);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.capture-btn-inner {
-  width: 110rpx;
-  height: 110rpx;
-  background: #ffffff;
-  border-radius: 50%;
-}
-
-.preview-area {
+/* ---- 预览 ---- */
+.preview-stage {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: #000;
+  left: 0; top: 0; right: 0; bottom: 0;
   z-index: 100;
+  background: #000;
   display: flex;
   flex-direction: column;
 }
-
-.preview-image {
-  flex: 1;
-  width: 100%;
-}
-
-.preview-actions {
+.preview-img { flex: 1; width: 100%; }
+.preview-bar {
   display: flex;
   gap: 24rpx;
   padding: 30rpx 40rpx 80rpx;
-  background: rgba(0, 0, 0, 0.85);
+  background: rgba(0,0,0,0.85);
 }
-
-.preview-btn {
+.pbtn {
   flex: 1;
   height: 96rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: flex; align-items: center; justify-content: center;
   border-radius: 48rpx;
 }
-
-.preview-btn.retake {
-  background: rgba(255, 255, 255, 0.15);
-  border: 2rpx solid rgba(255, 255, 255, 0.3);
+.pbtn-retake {
+  background: rgba(255,255,255,0.15);
+  border: 2rpx solid rgba(255,255,255,0.3);
 }
-
-.preview-btn.confirm {
+.pbtn-ok {
   background: linear-gradient(135deg, #3b82f6, #2563eb);
 }
-
-.preview-btn-text {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #fff;
-}
+.pbtn-text { font-size: 30rpx; font-weight: 600; color: #fff; }
 </style>

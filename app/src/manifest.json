@@ -17,7 +17,8 @@
         },
         "modules" : {
             "Camera" : {},
-            "VideoPlayer" : {}
+            "VideoPlayer" : {},
+            "livePusher" : {}
         },
         "distribute" : {
             "android" : {
