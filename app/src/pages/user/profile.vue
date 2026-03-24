@@ -6,7 +6,7 @@
         <text class="avatar-text">{{ avatarText }}</text>
       </view>
       <view class="user-info">
-        <text class="user-name">{{ userStore.userInfo?.username }}</text>
+        <text class="user-name">{{ displayName }}</text>
         <text class="user-role">{{ roleText }}</text>
         <text v-if="userAddress" class="user-location">📍 {{ userAddress }}</text>
       </view>
@@ -78,9 +78,17 @@ import { logout as logoutApi } from '../../api/auth'
 const userStore = useUserStore()
 const userAddress = ref('')
 
+/** 优先昵称，无昵称时显示 username */
+const displayName = computed(() => {
+  const u = userStore.userInfo
+  if (!u) return ''
+  const nick = u.nickname?.trim()
+  return nick || u.username || ''
+})
+
 const avatarText = computed(() => {
-  const name = userStore.userInfo?.username || ''
-  return name.charAt(0).toUpperCase()
+  const name = displayName.value
+  return name ? name.charAt(0).toUpperCase() : '?'
 })
 
 const roleText = computed(() => {

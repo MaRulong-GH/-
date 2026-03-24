@@ -191,12 +191,12 @@ def register_dog_image(
 def main() -> None:
     parser = argparse.ArgumentParser(description="后端犬只注册测试：先清空用户犬只，再用 DogFaceNet 指定范围文件夹注册")
     parser.add_argument("--base-url", default=env_or_default("REGISTRATION_BASE_URL", DEFAULT_BASE_URL), help="后端 base URL")
-    parser.add_argument("--username", default=env_or_default("USER2_USERNAME", "marulong"), help="用户 id=8 的用户名")
-    parser.add_argument("--password", default=env_or_default("USER2_PASSWORD", "021510mrl"), help="用户 id=8 的密码")
+    parser.add_argument("--username", default=env_or_default("USER2_USERNAME", "13919644425"), help="用户 id=8 的用户名")
+    parser.add_argument("--password", default=env_or_default("USER2_PASSWORD", "123456"), help="用户 id=8 的密码")
     parser.add_argument("--dataset", default=env_or_default("DOGFACENET_PATH", DEFAULT_DATASET_PATH), help="DogFaceNet 数据集路径")
-    parser.add_argument("--start", type=int, default=16, help="起始文件夹编号（从1开始，默认 1）")
-    parser.add_argument("--end", type=int, default=20, help="结束文件夹编号（含，默认 10）")
-    parser.add_argument("--required-user-id", type=int, default=9, metavar="ID",
+    parser.add_argument("--start", type=int, default=21, help="起始文件夹编号（从1开始，默认 1）")
+    parser.add_argument("--end", type=int, default=25, help="结束文件夹编号（含，默认 10）")
+    parser.add_argument("--required-user-id", type=int, default=10, metavar="ID",
                         help="校验登录用户 id，一致才继续（默认 2）。用 admin 测试可传 1")
     args = parser.parse_args()
 

@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page" @click="onPageClick">
     <view class="header-card">
       <text class="header-title">编辑宠物信息</text>
       <text class="header-desc">修改基本信息与状态（不会重新注册识别特征）</text>
@@ -19,13 +19,40 @@
 
       <view class="input-group">
         <text class="input-label">品种</text>
-        <input
-          class="input-field"
-          type="text"
-          v-model="form.breed"
-          placeholder="如：金毛、拉布拉多"
-          :maxlength="100"
-        />
+        <view class="breed-selector">
+          <input
+            class="input-field"
+            type="text"
+            v-model="breedKeyword"
+            placeholder="搜索或选择品种"
+            @input="onBreedInput"
+            @focus="showBreedDropdown = true"
+            @click.stop
+          />
+          <view v-if="form.breed && !showBreedDropdown" class="breed-selected-tag" @click.stop="clearBreed">
+            <text class="breed-tag-text">{{ form.breed }}</text>
+            <text class="breed-tag-clear">✕</text>
+          </view>
+        </view>
+        <view v-if="showBreedDropdown && breedOptions.length > 0" class="breed-dropdown" @click.stop>
+          <scroll-view scroll-y class="breed-scroll">
+            <view
+              v-for="item in breedOptions"
+              :key="item.id"
+              class="breed-option"
+              :class="{ active: form.breed === item.name }"
+              @click.stop="selectBreed(item)"
+            >
+              <text class="breed-option-name">{{ item.name }}</text>
+              <text class="breed-option-alias" v-if="item.alias">{{ item.alias }}</text>
+            </view>
+          </scroll-view>
+        </view>
+        <view v-if="showBreedDropdown && breedKeyword && breedOptions.length === 0 && !breedLoading" class="breed-dropdown">
+          <view class="breed-empty">
+            <text class="breed-empty-text">未找到匹配品种</text>
+          </view>
+        </view>
       </view>
 
       <view class="input-group">
@@ -120,10 +147,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { get } from '../../utils/request'
 import { updateDog } from '../../api/dog'
+import { searchDogBreeds, type DogBreed } from '../../api/dogBreed'
 
 const dogId = ref<number>(0)
 
@@ -141,6 +169,58 @@ const form = reactive({
   latitude: null as number | null,
   longitude: null as number | null,
   address: ''
+})
+
+const breedKeyword = ref('')
+const breedOptions = ref<DogBreed[]>([])
+const showBreedDropdown = ref(false)
+const breedLoading = ref(false)
+let breedTimer: ReturnType<typeof setTimeout> | null = null
+
+const fetchBreeds = async (keyword: string) => {
+  breedLoading.value = true
+  try {
+    const res = await searchDogBreeds(keyword)
+    breedOptions.value = res.data || []
+  } catch {
+    breedOptions.value = []
+  } finally {
+    breedLoading.value = false
+  }
+}
+
+const onBreedInput = () => {
+  if (breedTimer) clearTimeout(breedTimer)
+  showBreedDropdown.value = true
+  breedTimer = setTimeout(() => {
+    fetchBreeds(breedKeyword.value.trim())
+  }, 300)
+}
+
+/** 与添加宠物一致：选中品种后，若品种带描述则写入描述字段 */
+const selectBreed = (item: DogBreed) => {
+  form.breed = item.name
+  breedKeyword.value = item.name
+  showBreedDropdown.value = false
+  if (item.description) {
+    form.description = item.description
+  }
+}
+
+const clearBreed = () => {
+  form.breed = ''
+  breedKeyword.value = ''
+  breedOptions.value = []
+}
+
+const onPageClick = () => {
+  if (showBreedDropdown.value) {
+    showBreedDropdown.value = false
+  }
+}
+
+onMounted(() => {
+  fetchBreeds('')
 })
 
 const onDateChange = (e: any) => {
@@ -186,7 +266,7 @@ const handleSubmit = async () => {
   try {
     await updateDog(dogId.value, {
       name: form.name.trim(),
-      breed: form.breed || '',
+      breed: (breedKeyword.value.trim() || form.breed || '').trim(),
       color: form.color || '',
       gender: form.gender,
       birthDate: form.birthDate || '',
@@ -198,6 +278,7 @@ const handleSubmit = async () => {
     })
 
     uni.showToast({ title: '保存成功', icon: 'success' })
+    uni.$emit('dogInfoUpdated', { dogId: dogId.value })
     setTimeout(() => {
       uni.navigateBack()
     }, 1200)
@@ -227,6 +308,7 @@ onLoad((options) => {
         longitude: dogData.longitude ?? null,
         address: dogData.address || ''
       })
+      breedKeyword.value = form.breed || ''
     } catch (e) {
       console.error('解析 dogData 失败', e)
     }
@@ -424,6 +506,86 @@ onLoad((options) => {
 
 .location-hint {
   font-size: 24rpx;
+  color: #9ca3af;
+}
+
+/* 品种选择器（与添加宠物一致，调用 /dog-breeds/search） */
+.breed-selector {
+  position: relative;
+}
+
+.breed-selected-tag {
+  position: absolute;
+  right: 16rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  background: #eff6ff;
+  border: 2rpx solid #bfdbfe;
+  border-radius: 24rpx;
+  padding: 6rpx 20rpx;
+  gap: 8rpx;
+}
+
+.breed-tag-text {
+  font-size: 24rpx;
+  color: #3b82f6;
+}
+
+.breed-tag-clear {
+  font-size: 22rpx;
+  color: #93c5fd;
+}
+
+.breed-dropdown {
+  margin-top: 8rpx;
+  background: #ffffff;
+  border: 2rpx solid #e5e7eb;
+  border-radius: 16rpx;
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  z-index: 100;
+}
+
+.breed-scroll {
+  max-height: 400rpx;
+}
+
+.breed-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 30rpx;
+  border-bottom: 1rpx solid #f3f4f6;
+}
+
+.breed-option:last-child {
+  border-bottom: none;
+}
+
+.breed-option.active {
+  background: #eff6ff;
+}
+
+.breed-option-name {
+  font-size: 28rpx;
+  color: #333333;
+  font-weight: 500;
+}
+
+.breed-option-alias {
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+.breed-empty {
+  padding: 32rpx;
+  text-align: center;
+}
+
+.breed-empty-text {
+  font-size: 26rpx;
   color: #9ca3af;
 }
 

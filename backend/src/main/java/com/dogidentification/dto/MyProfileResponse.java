@@ -11,5 +11,6 @@ public class MyProfileResponse {
     private Double latitude;
     private Double longitude;
     private String address;
+    private String nickname;
 }
 

@@ -93,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import { getMyDogs } from '../../api/dog'
 import { getImageUrl } from '../../utils/request'
@@ -240,13 +240,23 @@ const viewDetail = (dog: Dog) => {
   uni.navigateTo({ url: `/pages/dog/detail?id=${dog.id}&dogData=${dogData}` })
 }
 
+/** 编辑宠物保存成功后刷新列表数据 */
+const onDogInfoUpdated = () => {
+  if (userStore.isLoggedIn) loadDogs()
+}
+
 onMounted(() => {
+  uni.$on('dogInfoUpdated', onDogInfoUpdated)
   // 检查登录状态
   if (!userStore.isLoggedIn) {
     dogs.value = []
     return
   }
   loadDogs()
+})
+
+onUnmounted(() => {
+  uni.$off('dogInfoUpdated', onDogInfoUpdated)
 })
 
 onShow(() => {
@@ -372,15 +382,16 @@ onReachBottom(() => {
 
 .info-grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx 0;
+  flex-direction: column;
+  gap: 12rpx;
 }
 
 .info-item {
-  width: 50%;
+  width: 100%;
   display: flex;
   align-items: baseline;
-  padding: 4rpx 0;
+  padding: 2rpx 0;
+  box-sizing: border-box;
 }
 
 .info-item.full-width {

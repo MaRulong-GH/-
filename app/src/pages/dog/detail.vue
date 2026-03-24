@@ -104,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getDogDetail, deleteDog } from '../../api/dog'
 import { getImageUrl, get } from '../../utils/request'
@@ -354,11 +354,24 @@ onLoad((options) => {
   }
 })
 
+/** 编辑宠物保存成功后，编辑页会 emit，此处重新拉取详情 */
+const onDogInfoUpdated = (payload: { dogId?: number }) => {
+  if (!dogId.value || isFromSearch.value) return
+  if (payload?.dogId === dogId.value) {
+    loadDetail()
+  }
+}
+
 onMounted(() => {
+  uni.$on('dogInfoUpdated', onDogInfoUpdated)
   // 如果没有数据，尝试从API加载
   if (!dog.value && !isFromSearch.value) {
     loadDetail()
   }
+})
+
+onUnmounted(() => {
+  uni.$off('dogInfoUpdated', onDogInfoUpdated)
 })
 </script>
 
@@ -425,15 +438,16 @@ onMounted(() => {
 
 .info-grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx 0;
+  flex-direction: column;
+  gap: 12rpx;
 }
 
 .info-item {
-  width: 50%;
+  width: 100%;
   display: flex;
   align-items: baseline;
-  padding: 4rpx 0;
+  padding: 2rpx 0;
+  box-sizing: border-box;
 }
 
 .info-item.full-width {

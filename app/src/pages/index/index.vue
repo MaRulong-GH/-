@@ -183,7 +183,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { getLatestSearchRecords, type SearchRecordItem } from '../../api/search'
 import { getStatisticsOverview, type StatisticsOverview } from '../../api/statistics'
@@ -272,7 +273,8 @@ const goToProfile = () => {
   uni.switchTab({ url: '/pages/user/profile' })
 }
 
-onMounted(() => {
+// tabBar 页切换回首页时不会再次触发 onMounted，需用 onShow 刷新接口数据
+onShow(() => {
   fetchRecords()
   fetchOverview()
 })

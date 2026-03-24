@@ -171,7 +171,13 @@ public class SearchController {
 
                 if (owner != null) {
                     item.setOwnerId(owner.getId());
-                    item.setOwnerName(owner.getUsername());
+                    // 联系主人「姓名」展示昵称，无昵称时回退用户名
+                    String nick = owner.getNickname();
+                    if (nick != null && !nick.trim().isEmpty()) {
+                        item.setOwnerName(nick.trim());
+                    } else {
+                        item.setOwnerName(owner.getUsername());
+                    }
                     item.setOwnerPhone(owner.getPhone());
                     item.setOwnerEmail(owner.getEmail());
                     item.setOwnerAddress(owner.getAddress());

@@ -4,6 +4,7 @@ import { ref, computed } from 'vue'
 interface UserInfo {
   userId: number
   username: string
+  nickname?: string
   email?: string
   phone?: string
   role: string

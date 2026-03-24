@@ -43,6 +43,7 @@ public class UserSelfController {
         resp.setLatitude(user.getLatitude());
         resp.setLongitude(user.getLongitude());
         resp.setAddress(user.getAddress());
+        resp.setNickname(user.getNickname());
         return Result.success("获取成功", resp);
     }
 
