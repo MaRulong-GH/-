@@ -1,6 +1,7 @@
 package com.dogidentification.controller;
 
 import com.dogidentification.common.Result;
+import com.dogidentification.dto.FindOwnerGroupResult;
 import com.dogidentification.dto.FindOwnerResult;
 import com.dogidentification.entity.Dog;
 import com.dogidentification.entity.Registration;
@@ -198,11 +199,47 @@ public class SearchController {
                     .limit(5)
                     .collect(Collectors.toList());
 
-            // 8. 保存搜索记录
+            // 8. 按主人分组
+            Map<Long, List<FindOwnerResult>> ownerGroups = new java.util.LinkedHashMap<>();
+            for (FindOwnerResult r : finalResults) {
+                Long key = r.getOwnerId() != null ? r.getOwnerId() : -r.getDogId();
+                ownerGroups.computeIfAbsent(key, k -> new ArrayList<>()).add(r);
+            }
+            List<FindOwnerGroupResult> groupedResults = new ArrayList<>();
+            for (Map.Entry<Long, List<FindOwnerResult>> entry : ownerGroups.entrySet()) {
+                List<FindOwnerResult> items = entry.getValue();
+                FindOwnerResult first = items.get(0);
+                FindOwnerGroupResult group = new FindOwnerGroupResult();
+                group.setOwnerId(first.getOwnerId());
+                group.setOwnerName(first.getOwnerName());
+                group.setOwnerPhone(first.getOwnerPhone());
+                group.setOwnerEmail(first.getOwnerEmail());
+                group.setOwnerAddress(first.getOwnerAddress());
+                group.setMaxSimilarity(items.stream().mapToDouble(FindOwnerResult::getSimilarity).max().orElse(0));
+                List<FindOwnerGroupResult.DogItem> dogItems = new ArrayList<>();
+                for (FindOwnerResult fr : items) {
+                    FindOwnerGroupResult.DogItem di = new FindOwnerGroupResult.DogItem();
+                    di.setDogId(fr.getDogId());
+                    di.setDogName(fr.getDogName());
+                    di.setBreed(fr.getBreed());
+                    di.setColor(fr.getColor());
+                    di.setStatus(fr.getStatus());
+                    di.setDogImagePath(fr.getDogImagePath());
+                    di.setSimilarity(fr.getSimilarity());
+                    di.setDogAddress(fr.getDogAddress());
+                    dogItems.add(di);
+                }
+                group.setDogs(dogItems);
+                groupedResults.add(group);
+            }
+            groupedResults.sort(Comparator.comparing(FindOwnerGroupResult::getMaxSimilarity).reversed());
+
+            // 9. 保存搜索记录
             saveSearchRecord(file, finalResults, latitude, longitude, address);
 
             Map<String, Object> respData = new HashMap<>();
             respData.put("results", finalResults);
+            respData.put("groupedResults", groupedResults);
             respData.put("count", finalResults.size());
 
             // 9. 无匹配或最高匹配度 < 50%，自动注册为流浪宠物

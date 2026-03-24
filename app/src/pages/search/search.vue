@@ -36,86 +36,82 @@
       </view>
     </view>
 
-    <!-- 搜索结果 -->
-    <view class="result-section" v-if="searchResults.length > 0">
-      <view class="result-title">识别结果</view>
-      <view class="result-list">
-        <view 
-          class="dog-card" 
-          v-for="item in searchResults" 
-          :key="item.dogId"
-          @click="viewDetail(item)"
-        >
-          <!-- 左侧图片 -->
-          <view class="card-image">
-            <image 
-              v-if="item.dogImagePath" 
-              :src="getImageUrl(item.dogImagePath)" 
-              mode="aspectFill" 
-              class="dog-photo"
-              @error="handleImageError"
-            />
-            <view v-else class="dog-photo-placeholder">🐕</view>
-            <!-- 匹配度标签 -->
-            <view class="similarity-tag">
-              {{ (item.similarity * 100).toFixed(0) }}%
+    <!-- 搜索结果（按主人分组） -->
+    <view class="result-section" v-if="groupedResults.length > 0">
+      <view class="result-title">识别结果（{{ groupedResults.length }}位主人）</view>
+
+      <view class="owner-group" v-for="(group, gi) in groupedResults" :key="gi">
+        <!-- 主人信息卡片 -->
+        <view class="owner-card">
+          <view class="owner-header">
+            <view class="owner-avatar">
+              <text class="avatar-char">{{ (group.ownerName || '?').charAt(0) }}</text>
+            </view>
+            <view class="owner-meta">
+              <text class="owner-name">{{ group.ownerName || '未知主人' }}</text>
+              <text class="owner-similarity">最高匹配 {{ formatSimilarity(group.maxSimilarity) }}</text>
             </view>
           </view>
-          
-          <!-- 右侧信息 -->
-          <view class="card-content">
-            <!-- 犬只信息 -->
-            <view class="info-section">
-              <view class="section-title">犬只信息</view>
+          <view class="owner-contacts">
+            <view class="contact-row" v-if="group.ownerPhone">
+              <text class="contact-label">电话</text>
+              <text class="contact-val primary">{{ group.ownerPhone }}</text>
+            </view>
+            <view class="contact-row" v-if="group.ownerEmail">
+              <text class="contact-label">邮箱</text>
+              <text class="contact-val">{{ group.ownerEmail }}</text>
+            </view>
+            <view class="contact-row" v-if="group.ownerAddress">
+              <text class="contact-label">地址</text>
+              <text class="contact-val">{{ group.ownerAddress }}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 该主人名下的犬只列表 -->
+        <view class="dog-list-under-owner">
+          <view
+            class="dog-card"
+            v-for="dog in group.dogs"
+            :key="dog.dogId"
+            @click="viewGroupDogDetail(group, dog)"
+          >
+            <view class="card-image">
+              <image
+                v-if="dog.dogImagePath"
+                :src="getImageUrl(dog.dogImagePath)"
+                mode="aspectFill"
+                class="dog-photo"
+                @error="handleImageError"
+              />
+              <view v-else class="dog-photo-placeholder">🐕</view>
+              <view class="similarity-tag">
+                {{ (dog.similarity * 100).toFixed(0) }}%
+              </view>
+            </view>
+            <view class="card-content">
               <view class="info-grid">
                 <view class="info-item">
-                  <text class="info-label">犬只ID</text>
-                  <text class="info-value">{{ item.dogId }}</text>
-                </view>
-                <view class="info-item">
-                  <text class="info-label">犬只名称</text>
-                  <text class="info-value primary">{{ item.dogName || '未命名' }}</text>
+                  <text class="info-label">名称</text>
+                  <text class="info-value primary">{{ dog.dogName || '未命名' }}</text>
                 </view>
                 <view class="info-item">
                   <text class="info-label">品种</text>
-                  <text class="info-value">{{ item.breed || '未知' }}</text>
+                  <text class="info-value">{{ dog.breed || '未知' }}</text>
                 </view>
                 <view class="info-item">
                   <text class="info-label">毛色</text>
-                  <text class="info-value">{{ item.color || '未知' }}</text>
+                  <text class="info-value">{{ dog.color || '未知' }}</text>
                 </view>
-                <view class="info-item full-width">
+                <view class="info-item">
                   <text class="info-label">状态</text>
-                  <text class="info-value status" :class="'status-' + (item.status || 'ACTIVE')">
-                    {{ statusText(item.status) }}
+                  <text class="info-value status" :class="'status-' + (dog.status || 'ACTIVE')">
+                    {{ statusText(dog.status) }}
                   </text>
                 </view>
-                <view class="info-item full-width" v-if="item.dogAddress">
-                  <text class="info-label">犬只地址</text>
-                  <text class="info-value">{{ item.dogAddress }}</text>
-                </view>
-              </view>
-            </view>
-            
-            <!-- 主人信息 -->
-            <view class="info-section" v-if="item.ownerName || item.ownerPhone || item.ownerEmail || item.ownerAddress">
-              <view class="section-title">主人信息</view>
-              <view class="info-grid">
-                <view class="info-item" v-if="item.ownerName">
-                  <text class="info-label">主人昵称</text>
-                  <text class="info-value">{{ item.ownerName }}</text>
-                </view>
-                <view class="info-item" v-if="item.ownerPhone">
-                  <text class="info-label">联系电话</text>
-                  <text class="info-value primary">{{ item.ownerPhone }}</text>
-                </view>
-                <view class="info-item full-width" v-if="item.ownerEmail">
-                  <text class="info-label">邮箱</text>
-                  <text class="info-value">{{ item.ownerEmail }}</text>
-                </view>
-                <view class="info-item full-width" v-if="item.ownerAddress">
-                  <text class="info-label">主人地址</text>
-                  <text class="info-value">{{ item.ownerAddress }}</text>
+                <view class="info-item" v-if="dog.dogAddress">
+                  <text class="info-label">地址</text>
+                  <text class="info-value">{{ dog.dogAddress }}</text>
                 </view>
               </view>
             </view>
@@ -150,7 +146,7 @@
     </view>
 
     <!-- 无结果提示（非自动登记的情况） -->
-    <view class="no-result" v-if="searched && searchResults.length === 0 && !strayRegistered">
+    <view class="no-result" v-if="searched && groupedResults.length === 0 && !strayRegistered">
       <view class="no-result-icon">😔</view>
       <text class="no-result-text">未找到匹配的宠物</text>
       <text class="no-result-hint">请尝试上传更清晰的照片</text>
@@ -163,6 +159,27 @@ import { ref, onMounted } from 'vue'
 import { searchByImage } from '../../api/search'
 import { getImageUrl } from '../../utils/request'
 import { get } from '../../utils/request'
+
+interface DogItem {
+  dogId: number
+  dogName: string
+  breed?: string
+  color?: string
+  status?: string
+  dogImagePath?: string
+  similarity: number
+  dogAddress?: string
+}
+
+interface OwnerGroup {
+  ownerId?: number
+  ownerName?: string
+  ownerPhone?: string
+  ownerEmail?: string
+  ownerAddress?: string
+  maxSimilarity: number
+  dogs: DogItem[]
+}
 
 interface SearchResult {
   dogId: number
@@ -184,6 +201,7 @@ const selectedImage = ref('')
 const searching = ref(false)
 const searched = ref(false)
 const searchResults = ref<SearchResult[]>([])
+const groupedResults = ref<OwnerGroup[]>([])
 const strayRegistered = ref(false)
 const strayDog = ref<{ dogId: number; dogName: string; address?: string } | null>(null)
 
@@ -262,6 +280,7 @@ const chooseImage = () => {
       selectedImage.value = res.tempFilePaths[0]
       searched.value = false
       searchResults.value = []
+      groupedResults.value = []
       strayRegistered.value = false
       strayDog.value = null
     }
@@ -290,14 +309,16 @@ const startSearch = async () => {
     const data = res.data || {}
     const results = data.results || []
     searchResults.value = results
+    groupedResults.value = data.groupedResults || []
     searched.value = true
 
     if (data.strayRegistered && data.strayDog) {
       strayRegistered.value = true
       strayDog.value = data.strayDog
       uni.showToast({ title: '已自动登记为流浪宠物', icon: 'none', duration: 2500 })
-    } else if (searchResults.value.length > 0) {
-      uni.showToast({ title: `找到${searchResults.value.length}个匹配`, icon: 'success' })
+    } else if (groupedResults.value.length > 0) {
+      const dogCount = groupedResults.value.reduce((s, g) => s + g.dogs.length, 0)
+      uni.showToast({ title: `匹配${dogCount}只，${groupedResults.value.length}位主人`, icon: 'none' })
     }
   } catch (error) {
     console.error('搜索失败', error)
@@ -312,12 +333,23 @@ const handleImageError = (e: any) => {
   console.error('图片加载失败:', e)
 }
 
-// 查看详情 - 传递搜索结果数据
-const viewDetail = (item: SearchResult) => {
-  // 将搜索结果数据编码传递，因为搜索结果包含主人信息
-  const searchData = encodeURIComponent(JSON.stringify(item))
+const formatSimilarity = (val?: number) => {
+  if (val == null) return '0%'
+  return (val * 100).toFixed(0) + '%'
+}
+
+const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
+  const merged: SearchResult = {
+    ...dog,
+    ownerId: group.ownerId,
+    ownerName: group.ownerName,
+    ownerPhone: group.ownerPhone,
+    ownerEmail: group.ownerEmail,
+    ownerAddress: group.ownerAddress,
+  }
+  const searchData = encodeURIComponent(JSON.stringify(merged))
   uni.navigateTo({
-    url: `/pages/dog/detail?id=${item.dogId}&from=search&searchData=${searchData}`
+    url: `/pages/dog/detail?id=${dog.dogId}&from=search&searchData=${searchData}`
   })
 }
 </script>
@@ -481,24 +513,117 @@ const viewDetail = (item: SearchResult) => {
   margin-bottom: 24rpx;
 }
 
-.result-list {
-  display: flex;
-  flex-direction: column;
-  gap: 24rpx;
+/* 按主人分组 */
+.owner-group {
+  margin-bottom: 36rpx;
 }
 
-/* 宠物卡片样式 */
+.owner-card {
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  border-radius: 20rpx;
+  padding: 28rpx 30rpx;
+  border: 2rpx solid #93c5fd;
+}
+
+.owner-header {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.owner-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.avatar-char {
+  font-size: 36rpx;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.owner-meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.owner-name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1e3a5f;
+}
+
+.owner-similarity {
+  font-size: 24rpx;
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+.owner-contacts {
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 12rpx;
+  padding: 16rpx 20rpx;
+}
+
+.contact-row {
+  display: flex;
+  align-items: center;
+  padding: 8rpx 0;
+  border-bottom: 1rpx solid rgba(59, 130, 246, 0.1);
+}
+
+.contact-row:last-child {
+  border-bottom: none;
+}
+
+.contact-label {
+  font-size: 24rpx;
+  color: #6b7280;
+  min-width: 80rpx;
+  flex-shrink: 0;
+}
+
+.contact-val {
+  font-size: 26rpx;
+  color: #333333;
+  word-break: break-all;
+}
+
+.contact-val.primary {
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+/* 主人名下犬只列表 */
+.dog-list-under-owner {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin-top: 16rpx;
+  padding-left: 16rpx;
+  border-left: 6rpx solid #93c5fd;
+}
+
 .dog-card {
   display: flex;
   background: #ffffff;
   border-radius: 16rpx;
   overflow: hidden;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
 }
 
 .card-image {
-  width: 240rpx;
-  min-height: 320rpx;
+  width: 200rpx;
+  min-height: 240rpx;
   position: relative;
   flex-shrink: 0;
 }
@@ -516,69 +641,44 @@ const viewDetail = (item: SearchResult) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 80rpx;
+  font-size: 72rpx;
 }
 
 .similarity-tag {
   position: absolute;
-  top: 16rpx;
-  left: 16rpx;
+  top: 12rpx;
+  left: 12rpx;
   background: linear-gradient(135deg, #10b981, #059669);
   color: #ffffff;
-  font-size: 24rpx;
+  font-size: 22rpx;
   font-weight: bold;
-  padding: 8rpx 16rpx;
-  border-radius: 20rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 16rpx;
 }
 
 .card-content {
   flex: 1;
-  padding: 20rpx 24rpx;
+  padding: 16rpx 20rpx;
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
-}
-
-.info-section {
-  border-bottom: 1rpx solid #f0f0f0;
-  padding-bottom: 16rpx;
-}
-
-.info-section:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.section-title {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #333333;
-  margin-bottom: 12rpx;
-  padding-left: 12rpx;
-  border-left: 6rpx solid #3b82f6;
+  justify-content: center;
 }
 
 .info-grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx 0;
+  flex-direction: column;
+  gap: 10rpx;
 }
 
 .info-item {
-  width: 50%;
   display: flex;
   align-items: baseline;
-  padding: 4rpx 0;
-}
-
-.info-item.full-width {
-  width: 100%;
 }
 
 .info-label {
   font-size: 22rpx;
   color: #999999;
-  min-width: 90rpx;
+  min-width: 80rpx;
   flex-shrink: 0;
 }
 
