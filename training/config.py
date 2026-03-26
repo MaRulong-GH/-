@@ -11,9 +11,9 @@ from typing import Optional
 @dataclass
 class TrainingConfig:
     # ==================== 数据集配置 ====================
-    # 可选: "stanford_dogs", "dogfacenet", "combined"
+    # 可选: "stanford_dogs", "dogfacenet", "combined"（勿填文件夹名如 train）
     dataset_name: str = "dogfacenet"
-    data_root: str = r"D:\datasets\dogfacenet"
+    data_root: str = r"D:\datasets\train"
     stanford_dogs_root: str = r"D:\datasets\stanford_dogs"
 
     # ==================== 模型配置（新架构） ====================
@@ -61,9 +61,9 @@ class TrainingConfig:
     use_strong_augmentation: bool = True
 
     # ==================== 保存配置 ====================
-    output_dir: str = r"D:\models\dog_convnext_arcface"
+    output_dir: str = r"D:\models\train"
     save_every_epochs: int = 5
-    resume_from: Optional[str] = None  # 从头训练 ConvNeXt（不从旧 ViT checkpoint 恢复）
+    resume_from: Optional[str] = r"D:\models\dog_convnext_arcface\checkpoint_epoch_25.pth"  # 从头训练 ConvNeXt（不从旧 ViT checkpoint 恢复）
 
     # ==================== 设备配置 ====================
     device: str = "cuda"

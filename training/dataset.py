@@ -289,6 +289,13 @@ def create_dataloaders(
     train_transform = get_transforms(image_size, is_train=True, use_strong_augmentation=use_strong_augmentation)
     test_transform = get_transforms(image_size, is_train=False)
     
+    valid = ("stanford_dogs", "dogfacenet", "combined")
+    if dataset_name not in valid:
+        raise ValueError(
+            f"dataset_name={dataset_name!r} 无效，请使用 {valid}。"
+            f"数据文件夹路径应设在 data_root，勿把文件夹名写成 dataset_name。"
+        )
+
     if dataset_name == "dogfacenet":
         from dogfacenet_dataset import DogFaceNetDataset
         train_base = DogFaceNetDataset(root=data_root, split="train", transform=train_transform)
