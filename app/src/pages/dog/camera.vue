@@ -1,8 +1,7 @@
 <template>
   <view class="camera-page">
-    <!-- ========== 实时取景 + 轮廓引导 ========== -->
+    <!-- ========== 实时取景 + 轮廓引导 + 智能抓拍 ========== -->
     <view v-if="!capturedImage" class="camera-stage">
-      <!-- renderjs 注入 video + SVG 的容器 -->
       <view
         id="cameraBox"
         class="camera-box"
@@ -22,6 +21,16 @@
       <!-- 模式标签 -->
       <view class="mode-pill">
         <text class="pill-text">{{ modeLabel }}</text>
+      </view>
+
+      <!-- 智能检测状态提示 -->
+      <view class="detect-status" :class="detectStatusClass">
+        <text class="detect-text">{{ detectStatusText }}</text>
+      </view>
+
+      <!-- 抓拍进度条 -->
+      <view class="capture-progress-wrap" v-if="stableProgress > 0">
+        <view class="capture-progress-bar" :style="{ width: stableProgress + '%' }" />
       </view>
 
       <!-- 提示文字 -->
@@ -46,6 +55,9 @@
     <!-- ========== 拍照预览 ========== -->
     <view v-if="capturedImage" class="preview-stage">
       <image :src="capturedImage" mode="aspectFit" class="preview-img" />
+      <view class="auto-badge" v-if="autoSnapped">
+        <text class="auto-badge-text">智能抓拍</text>
+      </view>
       <view class="preview-bar">
         <view class="pbtn pbtn-retake" @click="retake">
           <text class="pbtn-text">重新拍照</text>
@@ -69,7 +81,10 @@ export default {
       facing: 'environment',
       cameraCmd: null,
       failTimer: null,
-      releasingSystemCam: false
+      releasingSystemCam: false,
+      detectState: 'init',
+      stableProgress: 0,
+      autoSnapped: false
     }
   },
   computed: {
@@ -80,6 +95,20 @@ export default {
       if (this.mode === 'front') return '请让狗狗正面对准轮廓，确保五官清晰'
       if (this.mode === 'side') return '请拍摄狗狗完整侧面，包含头部、身体和四肢'
       return '请将鼻子对准中心圆圈，保持 10-15cm 距离'
+    },
+    detectStatusText() {
+      var m = {
+        init: '正在启动智能抓拍...',
+        empty: '请将宠物对准画面中央',
+        blurry: '画面模糊，请保持稳定',
+        moving: '检测到移动，请保持不动',
+        locking: '锁定中，保持不动...',
+        captured: '抓拍成功！'
+      }
+      return m[this.detectState] || ''
+    },
+    detectStatusClass() {
+      return 'detect-' + this.detectState
     }
   },
   onLoad(options) {
@@ -102,7 +131,7 @@ export default {
       }
       this.failTimer = setTimeout(() => {
         if (!this.cameraReady) this.onCameraFail()
-      }, 3000)
+      }, 5000)
     },
     onCameraReady() {
       this.cameraReady = true
@@ -115,8 +144,22 @@ export default {
     onSnapshotReady(filePath) {
       if (filePath) this.capturedImage = filePath
     },
+    onAutoSnapshot(filePath) {
+      if (filePath && !this.capturedImage) {
+        this.autoSnapped = true
+        this.capturedImage = filePath
+        this.detectState = 'captured'
+      }
+    },
+    onDetectStateChange(state) {
+      this.detectState = state
+    },
+    onStableProgressChange(val) {
+      this.stableProgress = val
+    },
     doCapture() {
       if (this.cameraReady) {
+        this.autoSnapped = false
         this.cameraCmd = { action: 'snapshot', ts: Date.now() }
       } else {
         this.openSystemCamera()
@@ -127,20 +170,16 @@ export default {
       this.cameraCmd = { action: 'switch', ts: Date.now() }
     },
     openSystemCamera() {
-      // 如果渲染层已经打开过 getUserMedia，必须先释放，否则系统相机会拿不到摄像头
       if (this.releasingSystemCam) return
       this.releasingSystemCam = true
       clearTimeout(this.failTimer)
-
-      // 通知 renderjs 停掉视频流（释放摄像头）
       this.cameraCmd = { action: 'stop', ts: Date.now() }
-
-      // 不要延时：部分端要求 chooseImage 必须在“点击手势”链路内触发
       uni.chooseImage({
         count: 1,
         sizeType: ['compressed'],
         sourceType: ['camera'],
         success: (res) => {
+          this.autoSnapped = false
           this.capturedImage = res.tempFilePaths[0]
           this.releasingSystemCam = false
         },
@@ -150,9 +189,7 @@ export default {
             uni.showToast({ title: '无法打开相机', icon: 'none' })
           }
         },
-        complete: () => {
-          this.releasingSystemCam = false
-        }
+        complete: () => { this.releasingSystemCam = false }
       })
     },
     chooseFromAlbum() {
@@ -160,12 +197,18 @@ export default {
         count: 1,
         sizeType: ['compressed'],
         sourceType: ['album'],
-        success: (res) => { this.capturedImage = res.tempFilePaths[0] }
+        success: (res) => {
+          this.autoSnapped = false
+          this.capturedImage = res.tempFilePaths[0]
+        }
       })
     },
     retake() {
       this.capturedImage = ''
+      this.autoSnapped = false
       this.cameraReady = false
+      this.detectState = 'init'
+      this.stableProgress = 0
       this.$nextTick(() => this.initCamera())
     },
     confirmPhoto() {
@@ -179,22 +222,42 @@ export default {
 }
 </script>
 
-<!-- ===================== 渲染层 (renderjs — 仅 App / H5 生效) ===================== -->
+<!-- ===================== 渲染层 (renderjs) ===================== -->
 <script module="cam" lang="renderjs">
 export default {
   data() {
     return {
       videoEl: null,
       stream: null,
-      facing: 'environment'
+      facing: 'environment',
+      detectTimer: null,
+      captured: false,
+      currentMode: 'front',
+      // 分析用 canvas（复用避免 GC）
+      analysisCanvas: null,
+      analysisCtx: null,
+      // 帧间对比：存上一帧灰度数据
+      prevGray: null,
+      // 稳定计数器
+      stableCount: 0,
+      // 连续"有内容"帧计数
+      contentCount: 0
     }
   },
   methods: {
-    /* ---------- 命令分发 ---------- */
+    /* ========== 命令分发 ========== */
     async onCmd(cmd, _old, ownerVm) {
       if (!cmd) return
       try {
-        if (cmd.action === 'init')     await this.initCamera(cmd.mode, cmd.facingMode, ownerVm)
+        if (cmd.action === 'init') {
+          this.captured = false
+          this.stableCount = 0
+          this.contentCount = 0
+          this.prevGray = null
+          this.currentMode = cmd.mode
+          await this.initCamera(cmd.mode, cmd.facingMode, ownerVm)
+          this.startDetectLoop(ownerVm)
+        }
         if (cmd.action === 'snapshot') this.takeSnapshot(ownerVm)
         if (cmd.action === 'switch')   await this.switchCamera(ownerVm)
         if (cmd.action === 'stop')     this.stopAll()
@@ -203,18 +266,198 @@ export default {
       }
     },
 
-    /* ---------- 初始化相机 ---------- */
+    /* ========== 分析循环（每 500ms） ========== */
+    startDetectLoop(ownerVm) {
+      this.stopDetectLoop()
+      // 创建复用的分析 canvas（缩小到 80x60 降低计算量）
+      if (!this.analysisCanvas) {
+        this.analysisCanvas = document.createElement('canvas')
+        this.analysisCanvas.width = 80
+        this.analysisCanvas.height = 60
+        this.analysisCtx = this.analysisCanvas.getContext('2d', { willReadFrequently: true })
+      }
+      var self = this
+      // 先等 600ms 让相机稳定
+      setTimeout(function() {
+        ownerVm.callMethod('onDetectStateChange', 'empty')
+        self.detectTimer = setInterval(function() {
+          if (!self.captured) self.analyzeFrame(ownerVm)
+        }, 500)
+      }, 600)
+    },
+
+    stopDetectLoop() {
+      if (this.detectTimer) {
+        clearInterval(this.detectTimer)
+        this.detectTimer = null
+      }
+    },
+
+    /* ========== 核心：纯 Canvas 帧分析 ========== */
+    analyzeFrame(ownerVm) {
+      var video = this.videoEl
+      if (!video || !video.videoWidth || video.readyState < 2) return
+
+      var W = 80, H = 60
+      var ctx = this.analysisCtx
+
+      // 把当前视频帧画到 80x60 小 canvas
+      ctx.drawImage(video, 0, 0, W, H)
+      var imgData = ctx.getImageData(0, 0, W, H)
+      var px = imgData.data // RGBA
+
+      // --- 1. 提取灰度 ---
+      var gray = new Uint8Array(W * H)
+      for (var i = 0; i < W * H; i++) {
+        var r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]
+        gray[i] = (r * 77 + g * 150 + b * 29) >> 8
+      }
+
+      // --- 2. 画面中心区域的边缘密度（判断"有东西"） ---
+      // 取中间 60% 区域
+      var cx0 = Math.floor(W * 0.2), cx1 = Math.floor(W * 0.8)
+      var cy0 = Math.floor(H * 0.2), cy1 = Math.floor(H * 0.8)
+      var edgeSum = 0, edgeCount = 0
+      for (var y = cy0 + 1; y < cy1 - 1; y++) {
+        for (var x = cx0 + 1; x < cx1 - 1; x++) {
+          var idx = y * W + x
+          // Sobel-like gradient magnitude
+          var gx = gray[idx + 1] - gray[idx - 1]
+          var gy = gray[idx + W] - gray[idx - W]
+          edgeSum += Math.abs(gx) + Math.abs(gy)
+          edgeCount++
+        }
+      }
+      var edgeDensity = edgeSum / edgeCount
+
+      // --- 3. 清晰度（全局 Laplacian 方差） ---
+      var lapSum = 0, lapCount = 0
+      for (var y = 1; y < H - 1; y++) {
+        // 每隔一行算（减少计算）
+        if (y % 2 !== 0) continue
+        for (var x = 1; x < W - 1; x++) {
+          var idx = y * W + x
+          var lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - W] - gray[idx + W]
+          lapSum += lap * lap
+          lapCount++
+        }
+      }
+      var sharpness = lapSum / lapCount
+
+      // --- 4. 帧间差异（运动检测） ---
+      var motionScore = 0
+      if (this.prevGray) {
+        var diffSum = 0
+        for (var i = 0; i < W * H; i++) {
+          var d = Math.abs(gray[i] - this.prevGray[i])
+          if (d > 15) diffSum += d
+        }
+        motionScore = diffSum / (W * H)
+      }
+      this.prevGray = gray
+
+      // --- 5. 状态判定 ---
+      //  阈值（经验值，可微调）
+      var EDGE_THRESHOLD = 12      // 中心有足够纹理/边缘 → 有内容
+      var SHARP_THRESHOLD = 40     // Laplacian 方差 > 40 → 清晰
+      var MOTION_THRESHOLD = 3.5   // 帧差 < 3.5 → 静止
+      var STABLE_NEEDED = 2        // 连续 2 次满足 → 触发（2 * 500ms = 1 秒）
+
+      var hasContent = edgeDensity > EDGE_THRESHOLD
+      var isSharp = sharpness > SHARP_THRESHOLD
+      var isStill = motionScore < MOTION_THRESHOLD
+
+      if (!hasContent) {
+        this.stableCount = 0
+        this.contentCount = 0
+        ownerVm.callMethod('onDetectStateChange', 'empty')
+        ownerVm.callMethod('onStableProgressChange', 0)
+        return
+      }
+
+      this.contentCount++
+      // 刚进入画面的前 2 帧不算（避免刚移入就拍）
+      if (this.contentCount < 2) {
+        ownerVm.callMethod('onDetectStateChange', 'empty')
+        ownerVm.callMethod('onStableProgressChange', 0)
+        return
+      }
+
+      if (!isSharp) {
+        this.stableCount = Math.max(0, this.stableCount - 1)
+        ownerVm.callMethod('onDetectStateChange', 'blurry')
+        var pct = Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100))
+        ownerVm.callMethod('onStableProgressChange', pct)
+        return
+      }
+
+      if (!isStill) {
+        this.stableCount = Math.max(0, Math.floor(this.stableCount * 0.5))
+        ownerVm.callMethod('onDetectStateChange', 'moving')
+        var pct = Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100))
+        ownerVm.callMethod('onStableProgressChange', pct)
+        return
+      }
+
+      // 全部通过 → 累加稳定计数
+      this.stableCount++
+      var pct = Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100))
+      ownerVm.callMethod('onStableProgressChange', pct)
+      ownerVm.callMethod('onDetectStateChange', 'locking')
+
+      if (this.stableCount >= STABLE_NEEDED) {
+        this.captured = true
+        this.stopDetectLoop()
+        var self = this
+        setTimeout(function() {
+          self.takeAutoSnapshot(ownerVm)
+        }, 150)
+      }
+    },
+
+    /* ========== 自动抓拍 ========== */
+    takeAutoSnapshot(ownerVm) {
+      var video = this.videoEl
+      if (!video || !video.videoWidth) return
+
+      var canvas = document.createElement('canvas')
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.95)
+
+      if (typeof plus !== 'undefined' && plus.nativeObj && plus.nativeObj.Bitmap) {
+        var bmpId = 'autosnap_' + Date.now()
+        var bmp = new plus.nativeObj.Bitmap(bmpId)
+        bmp.loadBase64Data(dataUrl, function() {
+          var fn = '_doc/camera_auto_' + Date.now() + '.jpg'
+          bmp.save(fn, { overwrite: true, quality: 95 }, function(e) {
+            bmp.clear()
+            ownerVm.callMethod('onAutoSnapshot', e.target)
+          }, function() {
+            bmp.clear()
+            ownerVm.callMethod('onAutoSnapshot', dataUrl)
+          })
+        }, function() {
+          bmp.clear()
+          ownerVm.callMethod('onAutoSnapshot', dataUrl)
+        })
+      } else {
+        ownerVm.callMethod('onAutoSnapshot', dataUrl)
+      }
+    },
+
+    /* ========== 初始化相机 ========== */
     async initCamera(mode, facingMode, ownerVm) {
-      const box = document.getElementById('cameraBox')
+      var box = document.getElementById('cameraBox')
       if (!box) return
 
       while (box.firstChild) box.removeChild(box.firstChild)
 
-      const wrap = document.createElement('div')
+      var wrap = document.createElement('div')
       wrap.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#000;'
 
-      // video
-      const video = document.createElement('video')
+      var video = document.createElement('video')
       video.autoplay = true
       video.setAttribute('playsinline', '')
       video.setAttribute('webkit-playsinline', '')
@@ -223,9 +466,8 @@ export default {
       wrap.appendChild(video)
       this.videoEl = video
 
-      // SVG 轮廓叠加层
-      const overlay = document.createElement('div')
-      overlay.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;'
+      var overlay = document.createElement('div')
+      overlay.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3;'
       overlay.innerHTML = this.buildSvg(mode)
       wrap.appendChild(overlay)
 
@@ -241,14 +483,14 @@ export default {
       }
     },
 
-    /* ---------- 开启视频流 ---------- */
+    /* ========== 视频流 ========== */
     async startStream() {
       this.stopStream()
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error('getUserMedia not supported')
       }
       this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: this.facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       })
       if (this.videoEl) this.videoEl.srcObject = this.stream
@@ -261,14 +503,16 @@ export default {
       }
     },
 
-    /* ---------- 切换前后摄像头 ---------- */
     async switchCamera(ownerVm) {
       this.facing = this.facing === 'environment' ? 'user' : 'environment'
       try { await this.startStream() } catch (e) { console.error('switch fail', e) }
     },
 
-    /* ---------- 快照 ---------- */
+    /* ========== 手动快照 ========== */
     takeSnapshot(ownerVm) {
+      this.captured = true
+      this.stopDetectLoop()
+
       var video = this.videoEl
       if (!video || !video.videoWidth) {
         ownerVm.callMethod('onCameraFail')
@@ -280,7 +524,6 @@ export default {
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
       var dataUrl = canvas.toDataURL('image/jpeg', 0.92)
 
-      // App 端保存为临时文件
       if (typeof plus !== 'undefined' && plus.nativeObj && plus.nativeObj.Bitmap) {
         var bmpId = 'snap_' + Date.now()
         var bmp = new plus.nativeObj.Bitmap(bmpId)
@@ -303,6 +546,7 @@ export default {
     },
 
     stopAll() {
+      this.stopDetectLoop()
       this.stopStream()
       if (this.videoEl) { this.videoEl.srcObject = null; this.videoEl = null }
     },
@@ -379,8 +623,6 @@ export default {
   width: 100%;
   height: 100vh;
 }
-
-/* renderjs 注入 video+SVG 的容器 */
 .camera-box {
   position: absolute;
   left: 0; top: 0; right: 0; bottom: 0;
@@ -423,6 +665,62 @@ export default {
   font-size: 26rpx;
   padding: 8rpx 32rpx;
   border-radius: 28rpx;
+}
+
+/* ---- 检测状态提示 ---- */
+.detect-status {
+  position: fixed;
+  top: 210rpx;
+  left: 0; right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+}
+.detect-text {
+  font-size: 24rpx;
+  padding: 8rpx 28rpx;
+  border-radius: 24rpx;
+  font-weight: 500;
+}
+.detect-init .detect-text {
+  background: rgba(100,100,100,0.7);
+  color: #ccc;
+}
+.detect-empty .detect-text {
+  background: rgba(59,130,246,0.6);
+  color: #fff;
+}
+.detect-blurry .detect-text,
+.detect-moving .detect-text {
+  background: rgba(245,158,11,0.7);
+  color: #fff;
+}
+.detect-locking .detect-text {
+  background: rgba(16,185,129,0.8);
+  color: #fff;
+}
+.detect-captured .detect-text {
+  background: rgba(16,185,129,0.95);
+  color: #fff;
+}
+
+/* ---- 抓拍进度条 ---- */
+.capture-progress-wrap {
+  position: fixed;
+  top: 268rpx;
+  left: 80rpx;
+  right: 80rpx;
+  z-index: 20;
+  height: 8rpx;
+  background: rgba(255,255,255,0.2);
+  border-radius: 4rpx;
+  overflow: hidden;
+}
+.capture-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  border-radius: 4rpx;
+  transition: width 0.3s ease;
 }
 
 /* ---- 提示 ---- */
@@ -484,6 +782,23 @@ export default {
   flex-direction: column;
 }
 .preview-img { flex: 1; width: 100%; }
+.auto-badge {
+  position: absolute;
+  top: 100rpx;
+  left: 0; right: 0;
+  display: flex;
+  justify-content: center;
+  z-index: 101;
+}
+.auto-badge-text {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+  padding: 10rpx 36rpx;
+  border-radius: 28rpx;
+  box-shadow: 0 4rpx 16rpx rgba(16,185,129,0.4);
+}
 .preview-bar {
   display: flex;
   gap: 24rpx;
