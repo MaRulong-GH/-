@@ -125,6 +125,68 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     @Override
+    @Transactional
+    public Result<RegistrationResponse> addImageToDog(Long dogId, DogRegistrationRequest request, Long userId) {
+        long startTime = System.currentTimeMillis();
+        try {
+            Dog dog = dogMapper.selectById(dogId);
+            if (dog == null) {
+                return Result.error(404, "犬只不存在");
+            }
+            if (!dog.getUserId().equals(userId)) {
+                return Result.error(403, "无权为该犬只添加图片");
+            }
+
+            MultipartFile file = request.getFile();
+            if (file == null || file.isEmpty()) {
+                return Result.error(400, "文件不能为空");
+            }
+
+            String filePath = saveFile(file, userId);
+
+            Registration registration = new Registration();
+            registration.setDogId(dogId);
+            registration.setRegistrationType("IMAGE");
+            String vectorType = request.getVectorType();
+            registration.setVectorType(vectorType != null ? vectorType : "FRONT");
+            registration.setFilePath(filePath);
+            registration.setFileType(truncateFileType(file.getContentType(), 20));
+            registration.setFileSize(file.getSize());
+            registration.setFrameCount(1);
+            registration.setStatus("PROCESSING");
+            registration.setFeatureDim(512);
+            registration.setCreatedAt(LocalDateTime.now());
+            registration.setUpdatedAt(LocalDateTime.now());
+            registrationMapper.insert(registration);
+
+            List<Double> features = aiService.extractFeatures(file);
+            String vectorId = saveVectorToMilvus(features, registration.getId(), dogId);
+            registration.setVectorId(vectorId);
+            registration.setStatus("SUCCESS");
+            registration.setProcessingTime((int) (System.currentTimeMillis() - startTime));
+            registration.setUpdatedAt(LocalDateTime.now());
+            registrationMapper.updateById(registration);
+            log.info("追加图片完成: dogId={}, registrationId={}, vectorType={}", dogId, registration.getId(), registration.getVectorType());
+
+            RegistrationResponse response = new RegistrationResponse();
+            response.setRegistrationId(registration.getId());
+            response.setDogId(dogId);
+            response.setDogName(dog.getName());
+            response.setRegistrationType(registration.getRegistrationType());
+            response.setStatus(registration.getStatus());
+            response.setVectorId(vectorId);
+            response.setFeatureDim(registration.getFeatureDim());
+            response.setProcessingTime(registration.getProcessingTime());
+            response.setCreatedAt(registration.getCreatedAt());
+
+            return Result.success("追加图片成功", response);
+        } catch (Exception e) {
+            log.error("追加图片失败", e);
+            return Result.error(500, "追加图片失败: " + e.getMessage());
+        }
+    }
+
+    @Override
     public Result<RegistrationResponse> registerDogWithVideo(DogRegistrationRequest request, Long userId) {
         // TODO: 实现视频注册
         return Result.error(501, "视频注册功能待实现");

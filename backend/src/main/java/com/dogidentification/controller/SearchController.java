@@ -143,18 +143,31 @@ public class SearchController {
                 }
             }
 
-            // 5. 组装返回结果
-            List<FindOwnerResult> finalResults = new ArrayList<>();
+            // 5. 组装返回结果（同一 dogId 去重，保留最高相似度）
+            Map<Long, FindOwnerResult> dogResultMap = new LinkedHashMap<>();
             for (Map<String, Object> r : results) {
                 Long regId = ((Number) r.get("registration_id")).longValue();
                 Long dogId = ((Number) r.get("dog_id")).longValue();
                 Double similarity = ((Number) r.get("similarity")).doubleValue();
 
-                Registration registration = registrationMap.get(regId);
                 Dog dog = dogMap.get(dogId);
                 if (dog == null) {
                     continue;
                 }
+
+                FindOwnerResult existing = dogResultMap.get(dogId);
+                if (existing != null) {
+                    if (similarity > existing.getSimilarity()) {
+                        existing.setSimilarity(similarity);
+                        Registration registration = registrationMap.get(regId);
+                        if (registration != null) {
+                            existing.setDogImagePath(fileUrlService.getFileUrl(registration.getFilePath()));
+                        }
+                    }
+                    continue;
+                }
+
+                Registration registration = registrationMap.get(regId);
                 User owner = dog.getUserId() != null ? userMap.get(dog.getUserId()) : null;
 
                 FindOwnerResult item = new FindOwnerResult();
@@ -165,14 +178,21 @@ public class SearchController {
                 item.setDogAddress(dog.getAddress());
                 item.setStatus(dog.getStatus());
                 if (registration != null) {
-                    // 转换为完整URL
                     item.setDogImagePath(fileUrlService.getFileUrl(registration.getFilePath()));
                 }
                 item.setSimilarity(similarity);
 
+                // 查出该 dogId 下所有注册图片
+                List<Registration> allRegs = registrationMapper.selectAllByDogId(dogId);
+                List<String> allImagePaths = allRegs.stream()
+                        .map(Registration::getFilePath)
+                        .filter(Objects::nonNull)
+                        .map(fileUrlService::getFileUrl)
+                        .collect(Collectors.toList());
+                item.setDogImagePaths(allImagePaths);
+
                 if (owner != null) {
                     item.setOwnerId(owner.getId());
-                    // 联系主人「姓名」展示昵称，无昵称时回退用户名
                     String nick = owner.getNickname();
                     if (nick != null && !nick.trim().isEmpty()) {
                         item.setOwnerName(nick.trim());
@@ -184,8 +204,9 @@ public class SearchController {
                     item.setOwnerAddress(owner.getAddress());
                 }
 
-                finalResults.add(item);
+                dogResultMap.put(dogId, item);
             }
+            List<FindOwnerResult> finalResults = new ArrayList<>(dogResultMap.values());
 
             // 6. 判断最高相似度（基于原始结果，不过滤）
             double maxSimilarity = finalResults.stream()
@@ -225,6 +246,7 @@ public class SearchController {
                     di.setColor(fr.getColor());
                     di.setStatus(fr.getStatus());
                     di.setDogImagePath(fr.getDogImagePath());
+                    di.setDogImagePaths(fr.getDogImagePaths());
                     di.setSimilarity(fr.getSimilarity());
                     di.setDogAddress(fr.getDogAddress());
                     dogItems.add(di);

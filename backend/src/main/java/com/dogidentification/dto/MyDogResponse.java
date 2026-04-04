@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class MyDogResponse {
@@ -19,7 +20,10 @@ public class MyDogResponse {
     private String address;
     private String status;
     private String registrationType;
+    /** 最新一张注册图片（兼容旧版） */
     private String imagePath;
+    /** 该犬只所有注册图片 */
+    private List<String> imagePaths;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

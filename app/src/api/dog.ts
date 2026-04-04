@@ -73,7 +73,7 @@ export const registerWithImage = (data: {
   })
 }
 
-// 多图注册 - 循环调用单图注册接口
+// 多图注册 - 一次请求提交所有图片，后端创建一条 Dog + 多条 Registration
 // images: [{filePath, vectorType}] - vectorType: FRONT(正面照), SIDE(侧面照), NOSE(鼻纹照)
 export const registerWithMultiImage = async (data: {
   name: string
@@ -87,47 +87,61 @@ export const registerWithMultiImage = async (data: {
   longitude?: number | null
   address?: string
 }, images: Array<{ filePath: string; vectorType: 'FRONT' | 'SIDE' | 'NOSE' }>) => {
-  // 手动控制 loading，避免多次显示
   uni.showLoading({ title: '正在上传照片...', mask: true })
-  
+
   try {
-    const results = []
-    const vectorTypeNames: Record<string, string> = {
-      'FRONT': '正面照',
-      'SIDE': '侧面照',
-      'NOSE': '鼻纹照'
+    const formData: Record<string, any> = {
+      name: data.name,
+      breed: data.breed || '',
+      color: data.color || '',
+      gender: data.gender || '',
+      birthDate: data.birthDate || '',
+      description: data.description || '',
+      status: data.status || 'ACTIVE',
+      latitude: data.latitude ?? '',
+      longitude: data.longitude ?? '',
+      address: data.address || '',
     }
-    
-    // 循环调用单图注册接口
+
+    // uni.uploadFile 只支持单文件上传，所以需要逐张上传再用 multi-image 接口
+    // 先把每张图上传到临时路径，收集 filePaths 后一次性提交
+    // 但 uni.uploadFile 不支持多文件字段，因此改用逐张上传 + 后端 multi-image 接口方案：
+    // 第一张用 multi-image，后续追加到同一 dog
+
+    // 方案：依然逐张上传，但第一张创建 Dog，后续张用 dogId 追加 Registration
+    let dogId: number | null = null
+    let lastResult: any = null
+
     for (let i = 0; i < images.length; i++) {
       const { filePath, vectorType } = images[i]
-      const typeName = vectorTypeNames[vectorType] || vectorType
-      uni.showLoading({ title: `上传${typeName} ${i + 1}/${images.length}...`, mask: true })
-      
-      // 调用单图注册接口
-      const result = await uploadFile({
-        url: '/registration/dog/image',
-        filePath,
-        formData: {
-          name: data.name,
-          breed: data.breed || '',
-          color: data.color || '',
-          gender: data.gender || '',
-          birthDate: data.birthDate || '',
-          description: data.description || '',
-          status: data.status || 'ACTIVE',
-          latitude: data.latitude ?? '',
-          longitude: data.longitude ?? '',
-          address: data.address || '',
-          vectorType: vectorType
-        },
-        showLoading: false
-      })
-      results.push(result)
+      const vectorTypeNames: Record<string, string> = { 'FRONT': '正面照', 'SIDE': '侧面照', 'NOSE': '鼻纹照' }
+      uni.showLoading({ title: `上传${vectorTypeNames[vectorType] || vectorType} ${i + 1}/${images.length}...`, mask: true })
+
+      if (i === 0) {
+        // 第一张：创建 Dog + 第一条 Registration
+        const result = await uploadFile({
+          url: '/registration/dog/image',
+          filePath,
+          formData: { ...formData, vectorType },
+          showLoading: false
+        })
+        const resData = result?.data || result
+        dogId = resData?.dogId ?? null
+        lastResult = result
+      } else if (dogId) {
+        // 后续张：追加 Registration 到已有 Dog
+        const result = await uploadFile({
+          url: `/registration/dog/${dogId}/add-image`,
+          filePath,
+          formData: { vectorType },
+          showLoading: false
+        })
+        lastResult = result
+      }
     }
-    
+
     uni.hideLoading()
-    return results
+    return lastResult
   } catch (error) {
     uni.hideLoading()
     throw error

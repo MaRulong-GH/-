@@ -23,6 +23,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Tag(name = "用户-我的犬只", description = "用户犬只列表与管理")
 @RestController
@@ -69,10 +71,15 @@ public class UserDogController {
             item.setCreatedAt(d.getCreatedAt());
             item.setUpdatedAt(d.getUpdatedAt());
 
-            Registration latest = registrationMapper.selectLatestByDogId(d.getId());
-            if (latest != null) {
-                // 转换为完整URL
-                item.setImagePath(fileUrlService.getFileUrl(latest.getFilePath()));
+            List<Registration> allRegs = registrationMapper.selectAllByDogId(d.getId());
+            if (!allRegs.isEmpty()) {
+                item.setImagePath(fileUrlService.getFileUrl(allRegs.get(0).getFilePath()));
+                List<String> paths = allRegs.stream()
+                        .map(Registration::getFilePath)
+                        .filter(Objects::nonNull)
+                        .map(fileUrlService::getFileUrl)
+                        .collect(Collectors.toList());
+                item.setImagePaths(paths);
             }
 
             resp.add(item);
@@ -152,9 +159,15 @@ public class UserDogController {
         resp.setCreatedAt(dog.getCreatedAt());
         resp.setUpdatedAt(dog.getUpdatedAt());
 
-        Registration latest = registrationMapper.selectLatestByDogId(dog.getId());
-        if (latest != null) {
-            resp.setImagePath(fileUrlService.getFileUrl(latest.getFilePath()));
+        List<Registration> allRegs = registrationMapper.selectAllByDogId(dog.getId());
+        if (!allRegs.isEmpty()) {
+            resp.setImagePath(fileUrlService.getFileUrl(allRegs.get(0).getFilePath()));
+            List<String> paths = allRegs.stream()
+                    .map(Registration::getFilePath)
+                    .filter(Objects::nonNull)
+                    .map(fileUrlService::getFileUrl)
+                    .collect(Collectors.toList());
+            resp.setImagePaths(paths);
         }
         return Result.success("更新成功", resp);
     }

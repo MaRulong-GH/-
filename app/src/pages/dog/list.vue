@@ -14,18 +14,38 @@
         :key="dog.id"
         @click="viewDetail(dog)"
       >
-        <!-- 左侧图片 -->
-        <view class="card-image">
-          <image 
-            v-if="dog.imagePath" 
-            :src="getImageUrl(dog.imagePath)" 
-            mode="aspectFill" 
-            class="dog-photo"
+        <!-- 顶部图片区域：多张轮播 / 单张直接展示 -->
+        <view class="card-images">
+          <swiper
+            v-if="getDogImages(dog).length > 1"
+            class="dog-swiper"
+            :indicator-dots="true"
+            :autoplay="false"
+            indicator-color="rgba(255,255,255,0.4)"
+            indicator-active-color="#ffffff"
+            @click.stop
+          >
+            <swiper-item v-for="(img, idx) in getDogImages(dog)" :key="idx">
+              <image
+                :src="getImageUrl(img)"
+                mode="aspectFill"
+                class="dog-photo-full"
+              />
+            </swiper-item>
+          </swiper>
+          <image
+            v-else-if="getDogImages(dog).length === 1"
+            :src="getImageUrl(getDogImages(dog)[0])"
+            mode="aspectFill"
+            class="dog-photo-full"
           />
-          <view v-else class="dog-photo-placeholder">🐕</view>
+          <view v-else class="dog-photo-placeholder-full">🐕</view>
+          <view class="photo-count-tag" v-if="getDogImages(dog).length > 1">
+            {{ getDogImages(dog).length }}张注册照
+          </view>
         </view>
         
-        <!-- 右侧信息 -->
+        <!-- 底部信息 -->
         <view class="card-content">
           <view class="info-section">
             <view class="section-title">犬只信息</view>
@@ -60,7 +80,7 @@
           </view>
         </view>
         
-        <!-- 右侧箭头 -->
+        <!-- 右下角箭头 -->
         <view class="card-arrow">›</view>
       </view>
     </view>
@@ -109,6 +129,7 @@ interface Dog {
   gender?: string
   status?: string
   imagePath?: string
+  imagePaths?: string[]
 }
 
 const PAGE_SIZE = 10
@@ -191,6 +212,17 @@ const loadMore = async () => {
   } finally {
     loadingMore.value = false
   }
+}
+
+// 获取犬只所有注册图片（优先 imagePaths，回退 imagePath）
+const getDogImages = (dog: Dog): string[] => {
+  if (dog.imagePaths && dog.imagePaths.length > 0) {
+    return dog.imagePaths
+  }
+  if (dog.imagePath) {
+    return [dog.imagePath]
+  }
+  return []
 }
 
 // 性别文本
@@ -329,9 +361,8 @@ onReachBottom(() => {
   gap: 24rpx;
 }
 
-/* 宠物卡片样式 */
+/* 宠物卡片样式 - 竖向布局：图片在上，信息在下 */
 .dog-card {
-  display: flex;
   background: #ffffff;
   border-radius: 16rpx;
   overflow: hidden;
@@ -339,35 +370,47 @@ onReachBottom(() => {
   position: relative;
 }
 
-.card-image {
-  width: 220rpx;
-  min-height: 280rpx;
+.card-images {
+  width: 100%;
+  height: 400rpx;
   position: relative;
-  flex-shrink: 0;
 }
 
-.dog-photo {
+.dog-swiper {
   width: 100%;
-  height: 100%;
+  height: 400rpx;
+}
+
+.dog-photo-full {
+  width: 100%;
+  height: 400rpx;
   object-fit: cover;
 }
 
-.dog-photo-placeholder {
+.dog-photo-placeholder-full {
   width: 100%;
-  height: 100%;
+  height: 400rpx;
   background: linear-gradient(135deg, #fef3c7, #fbbf24);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 80rpx;
+  font-size: 96rpx;
+}
+
+.photo-count-tag {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  background: rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+  font-size: 22rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 16rpx;
+  z-index: 2;
 }
 
 .card-content {
-  flex: 1;
-  padding: 20rpx 16rpx 20rpx 24rpx;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  padding: 24rpx;
 }
 
 

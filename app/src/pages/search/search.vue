@@ -71,22 +71,43 @@
         <!-- 该主人名下的犬只列表 -->
         <view class="dog-list-under-owner">
           <view
-            class="dog-card"
+            class="dog-card-vertical"
             v-for="dog in group.dogs"
             :key="dog.dogId"
             @click="viewGroupDogDetail(group, dog)"
           >
-            <view class="card-image">
+            <!-- 图片区域：多张时用 swiper 轮播，单张时直接展示 -->
+            <view class="card-images">
+              <swiper
+                v-if="getDogImages(dog).length > 1"
+                class="dog-swiper"
+                :indicator-dots="true"
+                :autoplay="false"
+                indicator-color="rgba(255,255,255,0.4)"
+                indicator-active-color="#ffffff"
+              >
+                <swiper-item v-for="(img, idx) in getDogImages(dog)" :key="idx">
+                  <image
+                    :src="getImageUrl(img)"
+                    mode="aspectFill"
+                    class="dog-photo-full"
+                    @error="handleImageError"
+                  />
+                </swiper-item>
+              </swiper>
               <image
-                v-if="dog.dogImagePath"
-                :src="getImageUrl(dog.dogImagePath)"
+                v-else-if="getDogImages(dog).length === 1"
+                :src="getImageUrl(getDogImages(dog)[0])"
                 mode="aspectFill"
-                class="dog-photo"
+                class="dog-photo-full"
                 @error="handleImageError"
               />
-              <view v-else class="dog-photo-placeholder">🐕</view>
+              <view v-else class="dog-photo-placeholder-full">🐕</view>
               <view class="similarity-tag">
                 {{ (dog.similarity * 100).toFixed(0) }}%
+              </view>
+              <view class="photo-count-tag" v-if="getDogImages(dog).length > 1">
+                {{ getDogImages(dog).length }}张注册照
               </view>
             </view>
             <view class="card-content">
@@ -167,6 +188,7 @@ interface DogItem {
   color?: string
   status?: string
   dogImagePath?: string
+  dogImagePaths?: string[]
   similarity: number
   dogAddress?: string
 }
@@ -188,6 +210,7 @@ interface SearchResult {
   color?: string
   status?: string
   dogImagePath?: string
+  dogImagePaths?: string[]
   similarity: number
   dogAddress?: string
   ownerId?: number
@@ -331,6 +354,16 @@ const startSearch = async () => {
 // 图片加载错误处理
 const handleImageError = (e: any) => {
   console.error('图片加载失败:', e)
+}
+
+const getDogImages = (dog: DogItem): string[] => {
+  if (dog.dogImagePaths && dog.dogImagePaths.length > 0) {
+    return dog.dogImagePaths
+  }
+  if (dog.dogImagePath) {
+    return [dog.dogImagePath]
+  }
+  return []
 }
 
 const formatSimilarity = (val?: number) => {
@@ -613,35 +646,38 @@ const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
   border-left: 6rpx solid #93c5fd;
 }
 
-.dog-card {
-  display: flex;
+.dog-card-vertical {
   background: #ffffff;
   border-radius: 16rpx;
   overflow: hidden;
   box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
 }
 
-.card-image {
-  width: 200rpx;
-  min-height: 240rpx;
+.card-images {
+  width: 100%;
+  height: 360rpx;
   position: relative;
-  flex-shrink: 0;
 }
 
-.dog-photo {
+.dog-swiper {
   width: 100%;
-  height: 100%;
+  height: 360rpx;
+}
+
+.dog-photo-full {
+  width: 100%;
+  height: 360rpx;
   object-fit: cover;
 }
 
-.dog-photo-placeholder {
+.dog-photo-placeholder-full {
   width: 100%;
-  height: 100%;
+  height: 360rpx;
   background: linear-gradient(135deg, #e0f2fe, #bae6fd);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 72rpx;
+  font-size: 96rpx;
 }
 
 .similarity-tag {
@@ -654,14 +690,23 @@ const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
   font-weight: bold;
   padding: 6rpx 14rpx;
   border-radius: 16rpx;
+  z-index: 2;
+}
+
+.photo-count-tag {
+  position: absolute;
+  top: 12rpx;
+  right: 12rpx;
+  background: rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+  font-size: 20rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 12rpx;
+  z-index: 2;
 }
 
 .card-content {
-  flex: 1;
-  padding: 16rpx 20rpx;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  padding: 20rpx 24rpx;
 }
 
 .info-grid {

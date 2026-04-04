@@ -19,6 +19,11 @@ public interface RegistrationService {
     Result<RegistrationResponse> registerDogWithVideo(DogRegistrationRequest request, Long userId);
     
     /**
+     * 为已有犬只追加一张图片（新建 Registration + 入向量库）
+     */
+    Result<RegistrationResponse> addImageToDog(Long dogId, DogRegistrationRequest request, Long userId);
+
+    /**
      * 注册犬只（多图）：一只狗，多张照片，多条 registration
      */
     Result<RegistrationResponse> registerDogWithMultiImages(DogRegistrationRequest request, Long userId);
