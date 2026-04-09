@@ -92,12 +92,14 @@ public class RegistrationServiceImpl implements RegistrationService {
             registrationMapper.insert(registration);
             log.info("注册记录创建成功: registrationId={}, vectorType={}", registration.getId(), registration.getVectorType());
 
-            // 4. 提取特征
-            List<Double> features = aiService.extractFeatures(file);
-            log.info("特征提取成功，维度: {}", features.size());
+            // 4. 提取特征（按 vectorType 选择模型）
+            String vt = registration.getVectorType();
+            List<Double> features = aiService.extractFeatures(file, vt);
+            log.info("特征提取成功，维度: {}, vectorType: {}", features.size(), vt);
 
-            // 5. 保存向量到Milvus（TODO: 实现Milvus保存）
-            String vectorId = saveVectorToMilvus(features, registration.getId(), dog.getId());
+            // 5. 保存向量到 Milvus（NOSE → 鼻纹集合，其他 → 主集合）
+            String collectionType = "NOSE".equals(vt) ? "nose" : "body";
+            String vectorId = saveVectorToMilvus(features, registration.getId(), dog.getId(), collectionType);
             registration.setVectorId(vectorId);
             registration.setStatus("SUCCESS");
             registration.setProcessingTime((int) (System.currentTimeMillis() - startTime));
@@ -159,14 +161,16 @@ public class RegistrationServiceImpl implements RegistrationService {
             registration.setUpdatedAt(LocalDateTime.now());
             registrationMapper.insert(registration);
 
-            List<Double> features = aiService.extractFeatures(file);
-            String vectorId = saveVectorToMilvus(features, registration.getId(), dogId);
+            String vt = registration.getVectorType();
+            List<Double> features = aiService.extractFeatures(file, vt);
+            String collectionType = "NOSE".equals(vt) ? "nose" : "body";
+            String vectorId = saveVectorToMilvus(features, registration.getId(), dogId, collectionType);
             registration.setVectorId(vectorId);
             registration.setStatus("SUCCESS");
             registration.setProcessingTime((int) (System.currentTimeMillis() - startTime));
             registration.setUpdatedAt(LocalDateTime.now());
             registrationMapper.updateById(registration);
-            log.info("追加图片完成: dogId={}, registrationId={}, vectorType={}", dogId, registration.getId(), registration.getVectorType());
+            log.info("追加图片完成: dogId={}, registrationId={}, vectorType={}, collection={}", dogId, registration.getId(), vt, collectionType);
 
             RegistrationResponse response = new RegistrationResponse();
             response.setRegistrationId(registration.getId());
@@ -244,8 +248,9 @@ public class RegistrationServiceImpl implements RegistrationService {
                 registration.setUpdatedAt(LocalDateTime.now());
                 registrationMapper.insert(registration);
 
-                List<Double> features = aiService.extractFeatures(file);
-                String vectorId = saveVectorToMilvus(features, registration.getId(), dog.getId());
+                List<Double> features = aiService.extractFeatures(file, vt);
+                String milvusCollectionType = "NOSE".equals(vt) ? "nose" : "body";
+                String vectorId = saveVectorToMilvus(features, registration.getId(), dog.getId(), milvusCollectionType);
                 registration.setVectorId(vectorId);
                 registration.setStatus("SUCCESS");
                 registration.setProcessingTime((int) (System.currentTimeMillis() - startTime));
@@ -343,43 +348,40 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     /**
-     * 保存向量到Milvus
+     * 保存向量到 Milvus
+     *
+     * @param collectionType "body" → 主集合, "nose" → 鼻纹集合
      */
-    private String saveVectorToMilvus(List<Double> features, Long registrationId, Long dogId) {
+    private String saveVectorToMilvus(List<Double> features, Long registrationId, Long dogId, String collectionType) {
         try {
-            // 调用AI服务的Milvus保存接口
             String url = aiServiceUrl + "/milvus/insert";
-            
-            // 构建请求体
+
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("vectors", List.of(features));
             requestBody.put("registration_ids", List.of(registrationId.intValue()));
             requestBody.put("dog_ids", List.of(dogId.intValue()));
-            
+            requestBody.put("collection_type", collectionType);
+
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestBody, headers);
-            
+
             ResponseEntity<Map> response = restTemplate.exchange(
-                    url,
-                    HttpMethod.POST,
-                    requestEntity,
-                    Map.class
+                    url, HttpMethod.POST, requestEntity, Map.class
             );
-            
+
             if (response.getStatusCode() == HttpStatus.OK) {
-                // 生成vectorId（可以使用Milvus返回的ID）
                 String vectorId = UUID.randomUUID().toString();
-                log.info("向量保存到Milvus成功: vectorId={}, registrationId={}, dogId={}", vectorId, registrationId, dogId);
+                log.info("向量保存到 Milvus 成功: vectorId={}, registrationId={}, dogId={}, collection={}",
+                        vectorId, registrationId, dogId, collectionType);
                 return vectorId;
             } else {
-                throw new RuntimeException("Milvus保存失败");
+                throw new RuntimeException("Milvus 保存失败");
             }
         } catch (Exception e) {
-            log.error("保存向量到Milvus失败", e);
-            // 即使Milvus保存失败，也返回一个vectorId，保证流程继续
+            log.error("保存向量到 Milvus 失败 (collection={})", collectionType, e);
             String vectorId = UUID.randomUUID().toString();
-            log.warn("使用临时vectorId: {}", vectorId);
+            log.warn("使用临时 vectorId: {}", vectorId);
             return vectorId;
         }
     }
