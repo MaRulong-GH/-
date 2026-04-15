@@ -153,28 +153,38 @@ def register_dog_image(
     token: str,
     name: str,
     image_path: Path,
+    dog_id: int | None = None,
     breed: str = "未知",
     color: str = "未知",
     gender: str = "UNKNOWN",
     birth_date: str = "",
-    description: str = "",
+    description: str = "脚本注册",
     registration_type: str = "IMAGE",
     vector_type: str = "NOSE",
-) -> None:
-    """单张图片注册犬只。"""
-    url = _api_url(base_url, "/registration/dog/image")
+) -> int:
+    """
+    注册犬只图片。
+    dog_id=None：创建新 Dog + 第一条 Registration，返回新 dogId。
+    dog_id!=None：追加 Registration 到已有 Dog，返回该 dogId。
+    """
+    if dog_id is None:
+        url = _api_url(base_url, "/registration/dog/image")
+    else:
+        url = _api_url(base_url, f"/registration/dog/{dog_id}/add-image")
+
     with open(image_path, "rb") as f:
         files = {"file": (image_path.name, f, "application/octet-stream")}
-        form = {
-            "name": name,
-            "breed": breed,
-            "color": color,
-            "gender": gender,
-            "birthDate": birth_date or "2020-01-01",
-            "description": description,
-            "registrationType": registration_type,
-            "vectorType": vector_type,
-        }
+        form = {"vectorType": vector_type}
+        if dog_id is None:
+            form.update({
+                "name": name,
+                "breed": breed,
+                "color": color,
+                "gender": gender,
+                "birthDate": birth_date or "2020-01-01",
+                "description": description,
+                "registrationType": registration_type,
+            })
         resp = requests.post(
             url,
             headers={"Authorization": f"Bearer {token}"},
@@ -186,6 +196,7 @@ def register_dog_image(
     data = resp.json()
     if data.get("code") != 200:
         raise RuntimeError(f"注册犬只 [{name}] 失败: {data.get('message', resp.text)}")
+    return (data.get("data") or {}).get("dogId", dog_id)
 
 
 def main() -> None:
@@ -194,8 +205,8 @@ def main() -> None:
     parser.add_argument("--username", default=env_or_default("USER2_USERNAME", "13919644425"), help="用户 id=8 的用户名")
     parser.add_argument("--password", default=env_or_default("USER2_PASSWORD", "123456"), help="用户 id=8 的密码")
     parser.add_argument("--dataset", default=env_or_default("DOGFACENET_PATH", DEFAULT_DATASET_PATH), help="DogFaceNet 数据集路径")
-    parser.add_argument("--start", type=int, default=21, help="起始文件夹编号（从1开始，默认 1）")
-    parser.add_argument("--end", type=int, default=25, help="结束文件夹编号（含，默认 10）")
+    parser.add_argument("--start", type=int, default=36, help="起始文件夹编号（从1开始，默认 1）")
+    parser.add_argument("--end", type=int, default=45, help="结束文件夹编号（含，默认 10）")
     parser.add_argument("--required-user-id", type=int, default=10, metavar="ID",
                         help="校验登录用户 id，一致才继续（默认 2）。用 admin 测试可传 1")
     args = parser.parse_args()
@@ -244,17 +255,24 @@ def main() -> None:
         sys.exit(1)
     print(f"将注册 {len(items)} 张图片")
 
-    # 3. 逐个注册（均在当前登录用户，即用户 id=2 下）
+    # 3. 逐个注册（同一文件夹内多张图 → 同一只 Dog 的多条 Registration）
+    dog_id_map: dict[str, int] = {}  # dog_name -> dogId
     for i, (dog_name, image_path) in enumerate(items, 1):
-        print(f"[{i}/{len(items)}] 注册: {dog_name} <- {image_path}")
+        existing_dog_id = dog_id_map.get(dog_name)
+        action = "追加" if existing_dog_id else "创建"
+        print(f"[{i}/{len(items)}] {action}: {dog_name} <- {image_path}")
         try:
-            register_dog_image(base_url, token, dog_name, image_path)
-            print(f"  成功")
+            returned_dog_id = register_dog_image(
+                base_url, token, dog_name, image_path, dog_id=existing_dog_id
+            )
+            if returned_dog_id and dog_name not in dog_id_map:
+                dog_id_map[dog_name] = returned_dog_id
+            print(f"  成功 (dogId={returned_dog_id})")
         except Exception as e:
             print(f"  失败: {e}")
             raise
 
-    print("全部注册完成")
+    print(f"全部注册完成，共 {len(dog_id_map)} 只犬、{len(items)} 条注册记录")
 
 
 if __name__ == "__main__":

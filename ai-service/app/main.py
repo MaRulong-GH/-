@@ -20,8 +20,12 @@ async def startup_event():
     """应用启动时的初始化"""
     logger.info("=" * 50)
     logger.info("AI服务启动中...")
-    logger.info(f"模型: {settings.MODEL_NAME}")
-    logger.info(f"特征维度: {settings.FEATURE_DIM}")
+    logger.info(f"主模型: {settings.FINETUNED_MODEL_PATH}, 维度: {settings.FEATURE_DIM}")
+    logger.info(f"鼻纹模型: {'启用' if settings.NOSE_MODEL_ENABLED else '禁用'}")
+    if settings.NOSE_MODEL_ENABLED:
+        logger.info(f"  路径: {settings.NOSE_MODEL_PATH}, 维度: {settings.NOSE_FEATURE_DIM}")
+        logger.info(f"  权重策略: 清晰→鼻纹{settings.NOSE_WEIGHT_CLEAR:.0%}+整体{1-settings.NOSE_WEIGHT_CLEAR:.0%}  "
+                     f"模糊→鼻纹{settings.NOSE_WEIGHT_BLURRY:.0%}+整体{1-settings.NOSE_WEIGHT_BLURRY:.0%}  无→整体100%")
     logger.info(f"设备: {settings.DEVICE}")
     logger.info("=" * 50)
 

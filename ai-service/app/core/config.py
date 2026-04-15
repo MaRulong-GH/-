@@ -1,4 +1,3 @@
-from pydantic_core.core_schema import none_schema
 from pydantic_settings import BaseSettings
 from typing import Optional
 
@@ -7,52 +6,50 @@ class Settings(BaseSettings):
     # 应用配置
     APP_NAME: str = "Dog Identification AI Service"
     DEBUG: bool = False
-    
-    # 模型配置（切换模型时需同时改 USE_FINETUNED_MODEL + FEATURE_DIM，见 .env.example 或 配置说明.md）
-    MODEL_NAME: str = "vit"
-    # MODEL_PATH: Optional[str] = None  # 预训练 ViT 路径，仅当 USE_FINETUNED_MODEL=false 时使用
-    # # True=使用微调模型(512维)，False=使用预训练ViT(768维)
-    # USE_FINETUNED_MODEL: bool = True
-    # # 微调模型 .pth 路径，仅当 USE_FINETUNED_MODEL=true 时使用
-    # FINETUNED_MODEL_PATH: Optional[str] = None  # 例如: D:/models/dog_vit_finetuned/dog_feature_extractor.pth
-    # # 特征维度：微调模型=512，预训练ViT=768（必须与当前模型一致）
-    # FEATURE_DIM: int = 512
+
     DEVICE: str = "cuda"  # cuda or cpu
 
-    # ===== 模型配置 =====
-    # True=使用微调模型, False=使用预训练 ViT
+    # ===== 主模型配置（犬只整体 Re-ID） =====
     USE_FINETUNED_MODEL: bool = True
-    # 微调模型路径（ConvNeXt 或 ViT 均可，自动识别）
     FINETUNED_MODEL_PATH: Optional[str] = r"D:/models/dog_convnext_arcface/dog_feature_extractor25.pth"
-    # 特征维度（必须与模型输出一致）
     FEATURE_DIM: int = 512
-    MODEL_PATH: Optional[str] = None  # 预训练 ViT 路径
+    MODEL_NAME: str = "vit"
+    MODEL_PATH: Optional[str] = None  # 预训练 ViT 路径（回退用）
+
+    # ===== 鼻纹模型配置 =====
+    NOSE_MODEL_ENABLED: bool = True
+    NOSE_MODEL_PATH: Optional[str] = r"D:/models/train/checkpoint_epoch_5.pth"
+    NOSE_FEATURE_DIM: int = 512
+    NOSE_MILVUS_COLLECTION: str = "dog_nose_features"
+    # 鼻纹质量评估阈值
+    NOSE_QUALITY_SHARP_THRESHOLD: float = 50.0   # Laplacian 方差，低于此视为模糊
+    NOSE_QUALITY_SIZE_MIN: int = 60               # 鼻纹裁剪区域最小边长（像素）
+    # 动态融合权重（根据鼻纹质量自动选择）
+    NOSE_WEIGHT_CLEAR: float = 0.7     # 鼻纹清晰 → 鼻纹 70% + 整体 30%
+    NOSE_WEIGHT_BLURRY: float = 0.3    # 鼻纹模糊 → 整体 70% + 鼻纹 30%
+    # NOSE_WEIGHT_NONE = 0.0           # 无鼻纹 → 整体 100%（兜底，代码写死）
 
     # ===== YOLOv8 检测配置 =====
-    USE_DETECTION: bool = True         # 是否启用 YOLOv8 狗检测
-    YOLO_MODEL: str = "yolov8n.pt"     # YOLOv8 模型（n 最快）
-    YOLO_MODEL_PATH: Optional[str] = None  # 本地模型路径（可选）
-
-
-
+    USE_DETECTION: bool = True
+    YOLO_MODEL: str = "yolov8n.pt"
+    YOLO_MODEL_PATH: Optional[str] = None
 
     # 文件配置
     UPLOAD_DIR: str = "/tmp/uploads"
     MAX_FILE_SIZE: int = 100 * 1024 * 1024  # 100MB
     ALLOWED_IMAGE_TYPES: list = ["image/jpeg", "image/png", "image/jpg"]
     ALLOWED_VIDEO_TYPES: list = ["video/mp4", "video/avi"]
-    
+
     # Milvus配置
-    # MILVUS_HOST: str = "192.168.188.128"
     MILVUS_HOST: str = "192.168.24.130"
     MILVUS_PORT: int = 19530
     MILVUS_COLLECTION: str = "dog_features"
-    
+
     # 关键帧提取配置
     KEYFRAME_COUNT: int = 10
     KEYFRAME_MIN_COUNT: int = 5
     KEYFRAME_MAX_COUNT: int = 10
-    
+
     class Config:
         env_file = ".env"
         case_sensitive = True

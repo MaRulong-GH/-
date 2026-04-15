@@ -1,6 +1,7 @@
 package com.dogidentification.dto;
 
 import lombok.Data;
+import java.util.List;
 
 /**
  * 寻找主人搜索结果 DTO
@@ -13,7 +14,10 @@ public class FindOwnerResult {
     private String breed;
     private String color;
     private String status;
+    /** 匹配到的那条 Registration 的图片（兼容旧版） */
     private String dogImagePath;
+    /** 该犬只所有注册图片 */
+    private List<String> dogImagePaths;
     private Double similarity;
     private String dogAddress;
 

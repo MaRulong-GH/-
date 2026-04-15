@@ -72,41 +72,17 @@ public class SearchController {
                 return Result.error(400, "请上传图片文件");
             }
 
-            // 1. 调用 AI 服务提取特征  /features/extract
-            List<Double> features = aiService.extractFeatures(file);
-            if (features == null || features.isEmpty()) {
-                return Result.error(500, "特征提取失败");
-            }
-
-            // 2. 调用 AI 服务 Milvus 搜索接口
-            String url = aiServiceUrl + "/milvus/search";
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("query_vector", features);
-            requestBody.put("top_k", 10);
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestBody, headers);
-
-            ResponseEntity<Map> response = restTemplate.exchange(
-                    url,
-                    HttpMethod.POST,
-                    requestEntity,
-                    Map.class
-            );
-
-            if (response.getStatusCode() != HttpStatus.OK || response.getBody() == null) {
-                return Result.error(500, "向量搜索失败");
-            }
-
-            Map<String, Object> body = response.getBody();
-            Map<String, Object> data = (Map<String, Object>) body.get("data");
-            if (data == null) {
-                return Result.error(500, "向量搜索结果为空");
-            }
+            // 1. 调用 AI 融合搜索（双路：鼻纹 60% + 整体 40%）
+            Map<String, Object> fusedData = aiService.searchFused(file, 10);
+            Boolean hasNose = (Boolean) fusedData.getOrDefault("has_nose", false);
+            log.info("融合搜索完成, has_nose={}, nose_weight={}, body_weight={}",
+                    hasNose, fusedData.get("nose_weight"), fusedData.get("body_weight"));
 
             List<Map<String, Object>> results =
-                    (List<Map<String, Object>>) data.getOrDefault("results", Collections.emptyList());
+                    (List<Map<String, Object>>) fusedData.getOrDefault("results", Collections.emptyList());
+
+            // 同时也做单路提取（用于流浪宠物自动注册）
+            List<Double> features = aiService.extractFeatures(file);
 
             // 3. 解析搜索结果，收集 registrationId 和 dogId
             List<Long> registrationIds = results.stream()
@@ -143,18 +119,31 @@ public class SearchController {
                 }
             }
 
-            // 5. 组装返回结果
-            List<FindOwnerResult> finalResults = new ArrayList<>();
+            // 5. 组装返回结果（同一 dogId 去重，保留最高相似度）
+            Map<Long, FindOwnerResult> dogResultMap = new LinkedHashMap<>();
             for (Map<String, Object> r : results) {
                 Long regId = ((Number) r.get("registration_id")).longValue();
                 Long dogId = ((Number) r.get("dog_id")).longValue();
                 Double similarity = ((Number) r.get("similarity")).doubleValue();
 
-                Registration registration = registrationMap.get(regId);
                 Dog dog = dogMap.get(dogId);
                 if (dog == null) {
                     continue;
                 }
+
+                FindOwnerResult existing = dogResultMap.get(dogId);
+                if (existing != null) {
+                    if (similarity > existing.getSimilarity()) {
+                        existing.setSimilarity(similarity);
+                        Registration registration = registrationMap.get(regId);
+                        if (registration != null) {
+                            existing.setDogImagePath(fileUrlService.getFileUrl(registration.getFilePath()));
+                        }
+                    }
+                    continue;
+                }
+
+                Registration registration = registrationMap.get(regId);
                 User owner = dog.getUserId() != null ? userMap.get(dog.getUserId()) : null;
 
                 FindOwnerResult item = new FindOwnerResult();
@@ -165,14 +154,21 @@ public class SearchController {
                 item.setDogAddress(dog.getAddress());
                 item.setStatus(dog.getStatus());
                 if (registration != null) {
-                    // 转换为完整URL
                     item.setDogImagePath(fileUrlService.getFileUrl(registration.getFilePath()));
                 }
                 item.setSimilarity(similarity);
 
+                // 查出该 dogId 下所有注册图片
+                List<Registration> allRegs = registrationMapper.selectAllByDogId(dogId);
+                List<String> allImagePaths = allRegs.stream()
+                        .map(Registration::getFilePath)
+                        .filter(Objects::nonNull)
+                        .map(fileUrlService::getFileUrl)
+                        .collect(Collectors.toList());
+                item.setDogImagePaths(allImagePaths);
+
                 if (owner != null) {
                     item.setOwnerId(owner.getId());
-                    // 联系主人「姓名」展示昵称，无昵称时回退用户名
                     String nick = owner.getNickname();
                     if (nick != null && !nick.trim().isEmpty()) {
                         item.setOwnerName(nick.trim());
@@ -184,8 +180,9 @@ public class SearchController {
                     item.setOwnerAddress(owner.getAddress());
                 }
 
-                finalResults.add(item);
+                dogResultMap.put(dogId, item);
             }
+            List<FindOwnerResult> finalResults = new ArrayList<>(dogResultMap.values());
 
             // 6. 判断最高相似度（基于原始结果，不过滤）
             double maxSimilarity = finalResults.stream()
@@ -225,6 +222,7 @@ public class SearchController {
                     di.setColor(fr.getColor());
                     di.setStatus(fr.getStatus());
                     di.setDogImagePath(fr.getDogImagePath());
+                    di.setDogImagePaths(fr.getDogImagePaths());
                     di.setSimilarity(fr.getSimilarity());
                     di.setDogAddress(fr.getDogAddress());
                     dogItems.add(di);
@@ -241,6 +239,9 @@ public class SearchController {
             respData.put("results", finalResults);
             respData.put("groupedResults", groupedResults);
             respData.put("count", finalResults.size());
+            respData.put("hasNose", hasNose);
+            respData.put("noseWeight", fusedData.get("nose_weight"));
+            respData.put("bodyWeight", fusedData.get("body_weight"));
 
             // 9. 无匹配或最高匹配度 < 50%，自动注册为流浪宠物
             if (maxSimilarity < 0.5) {

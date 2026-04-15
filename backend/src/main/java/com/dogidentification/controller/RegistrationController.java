@@ -50,6 +50,19 @@ public class RegistrationController {
         return registrationService.registerDogWithVideo(request, userId);
     }
 
+    @Operation(summary = "追加图片到已有犬只", description = "为已注册的犬只追加新的识别图片")
+    @PostMapping("/dog/{dogId}/add-image")
+    public Result<RegistrationResponse> addImageToDog(
+            @PathVariable Long dogId,
+            @ModelAttribute DogRegistrationRequest request
+    ) {
+        Long userId = getCurrentUserId();
+        if (userId == null) {
+            return Result.error(401, "未登录");
+        }
+        return registrationService.addImageToDog(dogId, request, userId);
+    }
+
     @Operation(summary = "注册犬只（多图）", description = "上传多张图片注册犬只，一只狗对应多条识别记录")
     @PostMapping("/dog/multi-image")
     public Result<RegistrationResponse> registerDogWithMultiImages(
