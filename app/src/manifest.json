@@ -20,6 +20,22 @@
             "VideoPlayer" : {},
             "livePusher" : {}
         },
+        "nativePlugins" : {
+            "dog-detector" : {
+                "__plugin_info__" : {
+                    "name" : "dog-detector",
+                    "description" : "端侧 YOLOv8n 宠物检测",
+                    "platforms" : "Android,iOS",
+                    "url" : "",
+                    "android_package_name" : "",
+                    "ios_bundle_id" : "",
+                    "isCloud" : false,
+                    "bought" : -1,
+                    "pid" : "",
+                    "parameters" : {}
+                }
+            }
+        },
         "distribute" : {
             "android" : {
                 "permissions" : [
@@ -29,7 +45,7 @@
                     "<uses-permission android:name=\"android.permission.INTERNET\"/>",
                     "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
                 ],
-                "minSdkVersion" : 21,
+                "minSdkVersion" : 24,
                 "targetSdkVersion" : 33
             },
             "ios" : {

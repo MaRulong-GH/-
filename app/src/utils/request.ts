@@ -1,12 +1,25 @@
 /**
  * 封装uni-app请求
+ *
+ * 基础地址来自环境变量（部署友好）：
+ *   .env.development / .env.production / .env.*.local
+ *   VITE_API_BASE_URL      — 后端 API 根路径
+ *   VITE_STATIC_BASE_URL   — 可选；留空则与 API 同源
+ * 示例见项目根目录 .env.example
  */
+function trimTrailingSlash(url: string): string {
+  return url.replace(/\/+$/, '')
+}
 
-// API基础地址（根据环境配置）
-export const BASE_URL = 'http://192.168.0.33:8080/api/v1'
+const devFallback = 'http://127.0.0.1:8080/api/v1'
 
-// 静态资源基础地址（包含 context-path）
-export const STATIC_URL = 'http://192.168.0.33:8080/api/v1'
+export const BASE_URL = trimTrailingSlash(
+  import.meta.env.VITE_API_BASE_URL || devFallback
+)
+
+export const STATIC_URL = trimTrailingSlash(
+  import.meta.env.VITE_STATIC_BASE_URL || import.meta.env.VITE_API_BASE_URL || devFallback
+)
 
 /**
  * 获取完整的图片URL
@@ -26,8 +39,7 @@ export function getImageUrl(path?: string): string {
   }
   
   // 兼容旧数据：后端静态资源映射 /api/v1/uploads/**
-  // 相对路径格式：userId/yyyy/MM/dd/filename.jpg
-  // 拼接成：http://localhost:8080/api/v1/uploads/userId/yyyy/MM/dd/filename.jpg
+  // 相对路径格式：userId/yyyy/MM/dd/filename.jpg → STATIC_URL + /uploads/...
   const normalizedPath = path.startsWith('/') ? path.substring(1) : path
   const fullUrl = `${STATIC_URL}/uploads/${normalizedPath}`
   

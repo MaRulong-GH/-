@@ -58,12 +58,16 @@
       <view class="auto-badge" v-if="autoSnapped">
         <text class="auto-badge-text">智能抓拍</text>
       </view>
+      <!-- AI 检测中遮罩 -->
+      <view class="ai-checking-overlay" v-if="aiChecking">
+        <text class="ai-checking-text">AI 检测中...</text>
+      </view>
       <view class="preview-bar">
         <view class="pbtn pbtn-retake" @click="retake">
           <text class="pbtn-text">重新拍照</text>
         </view>
-        <view class="pbtn pbtn-ok" @click="confirmPhoto">
-          <text class="pbtn-text">使用此照片</text>
+        <view class="pbtn pbtn-ok" @click="confirmPhoto" :class="{ 'pbtn-disabled': aiChecking }">
+          <text class="pbtn-text">{{ aiChecking ? '检测中...' : '使用此照片' }}</text>
         </view>
       </view>
     </view>
@@ -72,6 +76,8 @@
 
 <!-- ===================== 逻辑层 ===================== -->
 <script>
+import dogDetector from '@nativeplugins/dog-detector/js/dog-detector.js'
+
 export default {
   data() {
     return {
@@ -84,7 +90,11 @@ export default {
       releasingSystemCam: false,
       detectState: 'init',
       stableProgress: 0,
-      autoSnapped: false
+      autoSnapped: false,
+      // 端侧 AI 检测
+      aiDetectorReady: false,
+      aiChecking: false,
+      aiResult: null
     }
   },
   computed: {
@@ -116,10 +126,12 @@ export default {
   },
   onReady() {
     this.initCamera()
+    this.initAiDetector()
   },
   onUnload() {
     clearTimeout(this.failTimer)
     this.cameraCmd = { action: 'stop', ts: Date.now() }
+    this.releaseAiDetector()
   },
   methods: {
     initCamera() {
@@ -211,9 +223,56 @@ export default {
       this.stableProgress = 0
       this.$nextTick(() => this.initCamera())
     },
-    confirmPhoto() {
-      uni.$emit('cameraCapture', { mode: this.mode, imagePath: this.capturedImage })
+    async confirmPhoto() {
+      if (this.aiDetectorReady && this.capturedImage) {
+        this.aiChecking = true
+        try {
+          const opts = this.capturedImage.startsWith('data:')
+            ? { base64: this.capturedImage }
+            : { filePath: this.capturedImage }
+          const result = await dogDetector.detect(opts)
+          this.aiResult = result
+          if (!result.hasPet) {
+            this.aiChecking = false
+            uni.showModal({
+              title: '未检测到宠物',
+              content: '照片中未识别到狗狗或猫咪，确定要使用此照片吗？',
+              confirmText: '仍然使用',
+              cancelText: '重新拍照',
+              success: (res) => {
+                if (res.confirm) {
+                  uni.$emit('cameraCapture', { mode: this.mode, imagePath: this.capturedImage, aiResult: this.aiResult })
+                  setTimeout(() => uni.navigateBack(), 100)
+                } else {
+                  this.retake()
+                }
+              }
+            })
+            return
+          }
+        } catch (e) {
+          console.warn('端侧检测跳过:', e.message)
+        }
+        this.aiChecking = false
+      }
+      uni.$emit('cameraCapture', { mode: this.mode, imagePath: this.capturedImage, aiResult: this.aiResult })
       setTimeout(() => uni.navigateBack(), 100)
+    },
+    // ==================== 端侧 AI 检测 ====================
+    async initAiDetector() {
+      if (!dogDetector.isAvailable()) return
+      try {
+        await dogDetector.init()
+        this.aiDetectorReady = true
+      } catch (e) {
+        console.warn('端侧检测器初始化跳过:', e.message)
+      }
+    },
+    releaseAiDetector() {
+      if (this.aiDetectorReady) {
+        dogDetector.release().catch(() => {})
+        this.aiDetectorReady = false
+      }
     },
     goBack() {
       uni.navigateBack()
@@ -819,4 +878,24 @@ export default {
   background: linear-gradient(135deg, #3b82f6, #2563eb);
 }
 .pbtn-text { font-size: 30rpx; font-weight: 600; color: #fff; }
+.pbtn-disabled { opacity: 0.5; pointer-events: none; }
+
+/* ---- AI 检测中遮罩 ---- */
+.ai-checking-overlay {
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  z-index: 102;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ai-checking-text {
+  color: #fff;
+  font-size: 32rpx;
+  font-weight: 600;
+  padding: 20rpx 40rpx;
+  background: rgba(16,185,129,0.85);
+  border-radius: 16rpx;
+}
 </style>
