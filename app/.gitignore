@@ -12,6 +12,16 @@ dist
 dist-ssr
 *.local
 
+# 本地覆盖 API 地址（真机连局域网后端等），勿提交
+.env.development.local
+.env.production.local
+
+# Android 插件本机 SDK 路径
+nativeplugins/**/android/local.properties
+# Android 插件 Gradle 构建产物（可本地重编；release aar 若需入库可单独从 .gitignore 去掉 dog-detector-release.aar）
+nativeplugins/**/android/build/
+nativeplugins/**/android/.gradle/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

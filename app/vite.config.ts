@@ -1,8 +1,25 @@
 import fs from 'fs'
 import path from 'path'
+import { fileURLToPath } from 'url'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
 import uni from '@dcloudio/vite-plugin-uni'
+
+const appRoot = path.dirname(fileURLToPath(import.meta.url))
+
+/** 原生插件 dog-detector：支持在 app 下，或仓库根目录 dog-detector/（仅 Vite/TS 路径；运行时代码仍以 app/nativeplugins 为准） */
+function resolveNativePluginsAliasRoot(): string {
+  const envRoot = process.env.VITE_NATIVE_PLUGINS_ROOT || process.env.UNI_NATIVE_PLUGINS_ROOT
+  if (envRoot && fs.existsSync(path.resolve(envRoot))) {
+    return path.resolve(envRoot)
+  }
+  const repoDog = path.join(appRoot, '..', 'dog-detector')
+  // 仅当仓库根存在 JS 桥接时才把 @nativeplugins 指到上级目录（仅有 package.json / android 不够，否则会 ENOENT）
+  if (fs.existsSync(path.join(repoDog, 'js', 'dog-detector.js'))) {
+    return path.join(appRoot, '..')
+  }
+  return path.join(appRoot, 'nativeplugins')
+}
 
 /** nvue 编译器会把 export default defineComponent(...) 变成裸 defineComponent(...)，补回 export default */
 function patchNvueCameraNativeDefaultExport(): Plugin {
@@ -48,6 +65,12 @@ function patchNvueCameraNativeDefaultExport(): Plugin {
 
 export default defineConfig({
   plugins: [uni(), patchNvueCameraNativeDefaultExport()],
+  resolve: {
+    alias: {
+      // @nativeplugins/dog-detector/... → 仓库根 dog-detector/ 或 app/nativeplugins/
+      '@nativeplugins': resolveNativePluginsAliasRoot()
+    }
+  },
   server: {
     port: 5175,
     proxy: {

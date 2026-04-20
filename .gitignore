@@ -21,3 +21,8 @@ tmp/
 temp/
 uploads/
 
+# 根目录原生插件 dog-detector（若放在 Identification/dog-detector）
+dog-detector/android/local.properties
+dog-detector/android/build/
+dog-detector/android/.gradle/
+

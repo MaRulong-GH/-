@@ -12,7 +12,8 @@
     "types": ["@dcloudio/types"],
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@nativeplugins/*": ["nativeplugins/*", "../dog-detector/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],

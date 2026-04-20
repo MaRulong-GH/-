@@ -9,7 +9,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * 文件URL服务实现
- * 根据存储类型（MinIO或本地）返回正确的文件URL
+ * 统一返回 "通过 API 服务代理" 的相对路径，前端使用 STATIC_URL/API_BASE_URL 拼接成完整地址。
+ * 这样手机/外网客户端只需要能访问 API 服务即可拿到所有图片，不必直连 MinIO。
  */
 @Slf4j
 @Service
@@ -18,54 +19,62 @@ public class FileUrlServiceImpl implements FileUrlService {
 
     private final MinioConfig minioConfig;
 
-    @Value("${server.port:8080}")
-    private int serverPort;
-
-    @Value("${server.servlet.context-path:/api/v1}")
-    private String contextPath;
-
     @Override
     public String getFileUrl(String relativePath) {
         if (relativePath == null || relativePath.isEmpty()) {
             return "";
         }
 
-        // 如果已经是完整URL，直接返回
+        // 兼容历史数据：如果数据库里已经存了完整的 MinIO/HTTP URL，
+        // 提取 objectName 部分，重新走代理路径，确保手机可达。
         if (relativePath.startsWith("http://") || relativePath.startsWith("https://")) {
+            String extracted = extractObjectNameFromMinioUrl(relativePath);
+            if (extracted != null) {
+                return buildProxyPath(extracted);
+            }
+            // 不是 MinIO 的 URL，原样返回（例如外链 HTTPS 图）
             return relativePath;
         }
 
-        // 标准化路径：移除开头的斜杠
-        String normalizedPath = relativePath.startsWith("/") 
-                ? relativePath.substring(1) 
+        String normalizedPath = relativePath.startsWith("/")
+                ? relativePath.substring(1)
                 : relativePath;
 
-        if (isMinioEnabled()) {
-            // MinIO URL格式: http://endpoint/bucket/objectName
-            String endpoint = minioConfig.getEndpoint();
-            String bucketName = minioConfig.getBucketName();
-            
-            // 确保endpoint没有尾部斜杠
-            if (endpoint.endsWith("/")) {
-                endpoint = endpoint.substring(0, endpoint.length() - 1);
-            }
-            
-            String fullUrl = String.format("%s/%s/%s", endpoint, bucketName, normalizedPath);
-            log.debug("MinIO URL: {} -> {}", relativePath, fullUrl);
-            return fullUrl;
-        } else {
-            // 本地存储URL格式: http://localhost:port/context-path/uploads/path
-            // 注意：这里返回相对路径，让前端拼接基础URL
-            // 或者返回完整URL：http://localhost:8080/api/v1/uploads/path
-            String fullUrl = String.format("http://localhost:%d%s/uploads/%s", 
-                    serverPort, contextPath, normalizedPath);
-            log.debug("Local URL: {} -> {}", relativePath, fullUrl);
-            return fullUrl;
-        }
+        return buildProxyPath(normalizedPath);
     }
 
     @Override
     public boolean isMinioEnabled() {
         return minioConfig != null && minioConfig.isEnabled();
+    }
+
+    /**
+     * 构造代理相对路径（不含 contextPath，因为前端 STATIC_URL 已经包含 /api/v1）。
+     * 最终拼接结果形如：http://host:8080/api/v1/files/proxy/2/2026/04/20/xxx.jpg
+     */
+    private String buildProxyPath(String objectName) {
+        return "/files/proxy/" + objectName;
+    }
+
+    /**
+     * 从 MinIO 完整 URL 中提取 objectName。
+     * 例如：http://192.168.24.130:9000/dog-identification/2/2026/04/20/abc.jpg
+     *      -> 2/2026/04/20/abc.jpg
+     */
+    private String extractObjectNameFromMinioUrl(String url) {
+        try {
+            String bucket = minioConfig != null ? minioConfig.getBucketName() : null;
+            if (bucket == null || bucket.isEmpty()) return null;
+
+            String marker = "/" + bucket + "/";
+            int idx = url.indexOf(marker);
+            if (idx < 0) {
+                return null;
+            }
+            return url.substring(idx + marker.length());
+        } catch (Exception e) {
+            log.warn("解析MinIO URL失败: {}", url, e);
+            return null;
+        }
     }
 }

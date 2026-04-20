@@ -41,11 +41,8 @@ public class SearchRecordController {
         resp.setTopSimilarity(record.getTopSimilarity());
         resp.setMatchedDogId(record.getMatchedDogId());
         resp.setMatchedDogName(record.getMatchedDogName());
-        // matchedDogImage 已经是完整URL（从识别结果中存入），直接返回
-        String dogImage = record.getMatchedDogImage();
-        resp.setMatchedDogImage(dogImage != null && dogImage.startsWith("http")
-                ? dogImage
-                : fileUrlService.getFileUrl(dogImage));
+        // 统一通过 getFileUrl 兜底（内部会把完整 MinIO URL 转成 API 代理路径）
+        resp.setMatchedDogImage(fileUrlService.getFileUrl(record.getMatchedDogImage()));
         resp.setMatchedOwnerName(record.getMatchedOwnerName());
         resp.setSearchType(record.getSearchType());
         resp.setStatus(record.getStatus());
