@@ -30,7 +30,7 @@
                 <view class="record-img-box">
                   <image
                     v-if="record.searchImagePath"
-                    :src="record.searchImagePath"
+                    :src="getImageUrl(record.searchImagePath)"
                     mode="aspectFill"
                     class="record-img"
                   />
@@ -51,7 +51,7 @@
                 <view class="record-img-box">
                   <image
                     v-if="record.matchedDogImage"
-                    :src="record.matchedDogImage"
+                    :src="getImageUrl(record.matchedDogImage)"
                     mode="aspectFill"
                     class="record-img"
                   />
@@ -188,6 +188,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { getLatestSearchRecords, type SearchRecordItem } from '../../api/search'
 import { getStatisticsOverview, type StatisticsOverview } from '../../api/statistics'
+import { getImageUrl } from '../../utils/request'
 
 const userStore = useUserStore()
 const searchRecords = ref<SearchRecordItem[]>([])

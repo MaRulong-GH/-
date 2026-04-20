@@ -23,27 +23,36 @@ export const STATIC_URL = trimTrailingSlash(
 
 /**
  * 获取完整的图片URL
- * 后端现在返回完整URL（支持MinIO和本地存储），此函数主要用于兼容处理
- * @param path 图片路径（完整URL或相对路径）
+ * 统一通过 API 服务的 /files/proxy 代理访问图片，确保手机/外网客户端可达
+ * @param path 图片路径（完整URL、代理相对路径、对象名等）
  * @returns 完整URL
  */
 export function getImageUrl(path?: string): string {
   if (!path) {
-    console.warn('getImageUrl: 图片路径为空')
     return ''
   }
-  
-  // 如果已经是完整URL则直接返回（包括MinIO的URL）
+
+  // 1. 后端新数据格式：/files/proxy/xxx 或 /uploads/xxx → 直接拼接 STATIC_URL
+  if (path.startsWith('/files/') || path.startsWith('/uploads/')) {
+    return STATIC_URL + path
+  }
+
+  // 2. 完整 URL（兼容历史 MinIO 直连地址，例如 http://192.168.24.130:9000/dog-identification/xxx）
   if (path.startsWith('http://') || path.startsWith('https://')) {
+    // 尝试从 MinIO URL 中提取 objectName，重写为 API 代理地址
+    // 形如 http://host:9000/{bucket}/{objectName}
+    const minioMatch = path.match(/^https?:\/\/[^/]+\/[^/]+\/(.+)$/)
+    if (minioMatch && /:\d{4,5}\//.test(path)) {
+      // 带端口号的 URL（典型 MinIO 端点），转为代理路径
+      return `${STATIC_URL}/files/proxy/${minioMatch[1]}`
+    }
+    // 真正的外链（如 https 公网图片）原样返回
     return path
   }
-  
-  // 兼容旧数据：后端静态资源映射 /api/v1/uploads/**
-  // 相对路径格式：userId/yyyy/MM/dd/filename.jpg → STATIC_URL + /uploads/...
+
+  // 3. 旧数据兼容：纯 objectName（如 2/2026/04/20/xxx.jpg）→ 走代理
   const normalizedPath = path.startsWith('/') ? path.substring(1) : path
-  const fullUrl = `${STATIC_URL}/uploads/${normalizedPath}`
-  
-  return fullUrl
+  return `${STATIC_URL}/files/proxy/${normalizedPath}`
 }
 
 interface RequestOptions {

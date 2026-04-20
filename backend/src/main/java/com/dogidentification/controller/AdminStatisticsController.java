@@ -97,10 +97,7 @@ public class AdminStatisticsController {
         resp.setMatchedDogId(record.getMatchedDogId());
         resp.setMatchedDogName(record.getMatchedDogName());
 
-        String dogImage = record.getMatchedDogImage();
-        resp.setMatchedDogImage(dogImage != null && dogImage.startsWith("http")
-                ? dogImage
-                : fileUrlService.getFileUrl(dogImage));
+        resp.setMatchedDogImage(fileUrlService.getFileUrl(record.getMatchedDogImage()));
 
         resp.setMatchedOwnerName(record.getMatchedOwnerName());
         resp.setSearchType(record.getSearchType());

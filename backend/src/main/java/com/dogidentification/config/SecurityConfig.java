@@ -46,6 +46,7 @@ public class SecurityConfig {
                 .requestMatchers("/dog-breeds/**").permitAll()
                 .requestMatchers("/stray-dogs/**").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
+                .requestMatchers("/files/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
