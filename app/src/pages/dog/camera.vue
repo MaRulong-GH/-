@@ -23,14 +23,27 @@
         <text class="pill-text">{{ modeLabel }}</text>
       </view>
 
-      <!-- 智能检测状态提示 -->
+      <!-- 基础检测状态（不依赖 AI） -->
       <view class="detect-status" :class="detectStatusClass">
         <text class="detect-text">{{ detectStatusText }}</text>
+      </view>
+
+      <!-- AI 常驻徽章（独立于基础稳定抓拍） -->
+      <view class="ai-badge-wrap" @click="onAiBadgeTap">
+        <view class="ai-badge" :class="aiBadgeClass">
+          <text class="ai-dot" :class="aiDotClass"></text>
+          <text class="ai-badge-text">{{ aiBadgeText }}</text>
+        </view>
       </view>
 
       <!-- 抓拍进度条 -->
       <view class="capture-progress-wrap" v-if="stableProgress > 0">
         <view class="capture-progress-bar" :style="{ width: stableProgress + '%' }" />
+      </view>
+
+      <!-- 相机启动失败提示 -->
+      <view class="cam-err-wrap" v-if="cameraErrorHint" @click="showCameraErrorDetail">
+        <text class="cam-err-text">{{ cameraErrorHint }}</text>
       </view>
 
       <!-- 提示文字 -->
@@ -58,7 +71,6 @@
       <view class="auto-badge" v-if="autoSnapped">
         <text class="auto-badge-text">智能抓拍</text>
       </view>
-      <!-- AI 检测中遮罩 -->
       <view class="ai-checking-overlay" v-if="aiChecking">
         <text class="ai-checking-text">AI 检测中...</text>
       </view>
@@ -74,7 +86,7 @@
   </view>
 </template>
 
-<!-- ===================== 逻辑层 ===================== -->
+<!-- ===================== 逻辑层（service） ===================== -->
 <script>
 import dogDetector from '@nativeplugins/dog-detector/js/dog-detector.js'
 
@@ -91,10 +103,23 @@ export default {
       detectState: 'init',
       stableProgress: 0,
       autoSnapped: false,
-      // 端侧 AI 检测
+
+      cameraErrorHint: '',
+      cameraErrorDetail: '',
+
       aiDetectorReady: false,
       aiChecking: false,
-      aiResult: null
+      aiResult: null,
+
+      aiStatus: 'init',
+      aiLiveTimer: null,
+      aiLiveBusy: false,
+      aiLiveFails: 0,
+      AI_LIVE_INTERVAL: 1500,
+      AI_LIVE_MAX_FAILS: 3,
+      aiLiveState: 'idle',
+      aiFailHint: '',
+      aiFailDetail: ''
     }
   },
   computed: {
@@ -107,8 +132,8 @@ export default {
       return '请将鼻子对准中心圆圈，保持 10-15cm 距离'
     },
     detectStatusText() {
-      var m = {
-        init: '正在启动智能抓拍...',
+      const m = {
+        init: '正在启动取景...',
         empty: '请将宠物对准画面中央',
         blurry: '画面模糊，请保持稳定',
         moving: '检测到移动，请保持不动',
@@ -119,22 +144,65 @@ export default {
     },
     detectStatusClass() {
       return 'detect-' + this.detectState
+    },
+    aiBadgeText() {
+      if (this.aiStatus === 'init') return 'AI 智能检测初始化中…'
+      if (this.aiStatus === 'failed') {
+        return this.aiFailHint || 'AI 未生效（使用基础抓拍），点击查看原因'
+      }
+      const m = {
+        idle: 'AI 已就绪，等待画面…',
+        checking: 'AI 实时检测中…',
+        pet: 'AI 已识别到宠物（活体辅助）',
+        empty: 'AI 未在画面中识别到宠物'
+      }
+      return m[this.aiLiveState] || 'AI 已就绪'
+    },
+    aiBadgeClass() {
+      if (this.aiStatus === 'init') return 'ai-badge-init'
+      if (this.aiStatus === 'failed') return 'ai-badge-failed'
+      return 'ai-badge-' + (this.aiLiveState || 'idle')
+    },
+    aiDotClass() {
+      if (this.aiStatus === 'init') return 'ai-dot-init'
+      if (this.aiStatus === 'failed') return 'ai-dot-failed'
+      return 'ai-dot-ready'
     }
   },
   onLoad(options) {
     if (options && options.mode) this.mode = options.mode
   },
   onReady() {
-    this.initCamera()
-    this.initAiDetector()
+    this.ensureAppPermissions(() => {
+      this.initCamera()
+      this.initAiDetector()
+    })
   },
   onUnload() {
     clearTimeout(this.failTimer)
+    this.stopAiLiveLoop()
     this.cameraCmd = { action: 'stop', ts: Date.now() }
     this.releaseAiDetector()
   },
   methods: {
+    ensureAppPermissions(done) {
+      try {
+        if (typeof plus !== 'undefined' && plus.android && typeof plus.android.requestPermissions === 'function') {
+          plus.android.requestPermissions(
+            ['android.permission.CAMERA'],
+            () => { done && done() },
+            () => { done && done() }
+          )
+          return
+        }
+      } catch (e) {}
+      done && done()
+    },
     initCamera() {
+      clearTimeout(this.failTimer)
+      this.cameraErrorHint = ''
+      this.cameraErrorDetail = ''
+      this.cameraReady = false
       this.cameraCmd = {
         action: 'init',
         mode: this.mode,
@@ -142,16 +210,28 @@ export default {
         ts: Date.now()
       }
       this.failTimer = setTimeout(() => {
-        if (!this.cameraReady) this.onCameraFail()
-      }, 5000)
+        if (!this.cameraReady) {
+          this.cameraErrorHint = this.cameraErrorHint || '相机启动超时（点击查看原因 / 改用系统相机）'
+          this.cameraErrorDetail = this.cameraErrorDetail
+            || '超时未收到 loadedmetadata/playing 事件。\n\n可能原因：\n1) WebView 未授予摄像头权限\n2) 当前 WebView 不支持 getUserMedia / WebRTC\n3) 摄像头被其它 App 占用\n\n点击下方快门或相册继续：快门会自动调用系统相机拍照。'
+          uni.showToast({ title: '相机启动超时，可点快门调系统相机', icon: 'none', duration: 2200 })
+        }
+      }, 6000)
     },
+
+    /* ===== renderjs 回调 ===== */
     onCameraReady() {
       this.cameraReady = true
+      this.cameraErrorHint = ''
+      this.cameraErrorDetail = ''
       clearTimeout(this.failTimer)
     },
-    onCameraFail() {
+    onCameraFail(msg) {
       this.cameraReady = false
-      this.openSystemCamera()
+      clearTimeout(this.failTimer)
+      const reason = msg || 'unknown'
+      this.cameraErrorHint = '实时取景启动失败（点击查看原因 / 改用系统相机）'
+      this.cameraErrorDetail = '原因：' + reason + '\n\n可能情况：\n1) 未授予摄像头权限\n2) 当前 WebView 不支持 getUserMedia\n3) 打包未勾选 Camera 模块\n\n此时：点击快门会自动调用系统相机；相册、轮廓、基础功能仍可用。'
     },
     onSnapshotReady(filePath) {
       if (filePath) this.capturedImage = filePath
@@ -163,12 +243,14 @@ export default {
         this.detectState = 'captured'
       }
     },
-    onDetectStateChange(state) {
-      this.detectState = state
+    onDetectStateChange(state) { this.detectState = state },
+    onStableProgressChange(val) { this.stableProgress = val },
+    onAiFrame(dataUrl) {
+      if (!dataUrl || !this.aiDetectorReady) { this.aiLiveBusy = false; return }
+      this._runAiDetect(dataUrl)
     },
-    onStableProgressChange(val) {
-      this.stableProgress = val
-    },
+
+    /* ===== 操作 ===== */
     doCapture() {
       if (this.cameraReady) {
         this.autoSnapped = false
@@ -193,10 +275,8 @@ export default {
         success: (res) => {
           this.autoSnapped = false
           this.capturedImage = res.tempFilePaths[0]
-          this.releasingSystemCam = false
         },
         fail: (err) => {
-          this.releasingSystemCam = false
           if (err && err.errMsg && !err.errMsg.includes('cancel')) {
             uni.showToast({ title: '无法打开相机', icon: 'none' })
           }
@@ -221,7 +301,12 @@ export default {
       this.cameraReady = false
       this.detectState = 'init'
       this.stableProgress = 0
-      this.$nextTick(() => this.initCamera())
+      this.aiResult = null
+      this.stopAiLiveLoop()
+      this.$nextTick(() => {
+        this.initCamera()
+        if (this.aiDetectorReady) this.startAiLiveLoop()
+      })
     },
     async confirmPhoto() {
       if (this.aiDetectorReady && this.capturedImage) {
@@ -251,21 +336,53 @@ export default {
             return
           }
         } catch (e) {
-          console.warn('端侧检测跳过:', e.message)
+          console.warn('端侧检测跳过:', e && e.message)
         }
         this.aiChecking = false
       }
       uni.$emit('cameraCapture', { mode: this.mode, imagePath: this.capturedImage, aiResult: this.aiResult })
       setTimeout(() => uni.navigateBack(), 100)
     },
-    // ==================== 端侧 AI 检测 ====================
+
+    /* ===== AI（独立，失败只改徽章） ===== */
+    markAiFailed(hint, detail) {
+      this.aiDetectorReady = false
+      this.aiStatus = 'failed'
+      this.aiLiveState = 'idle'
+      this.aiFailHint = hint
+      this.aiFailDetail = detail
+      this.stopAiLiveLoop()
+    },
     async initAiDetector() {
-      if (!dogDetector.isAvailable()) return
+      this.aiStatus = 'init'
+      this.aiDetectorReady = false
+      try {
+        if (!dogDetector.isAvailable()) {
+          this.markAiFailed(
+            'AI 未生效：未检测到原生插件（使用基础抓拍，点击查看原因）',
+            'dog-detector 原生插件不可用。\n\n可能原因：\n1) 打包时未勾选 dog-detector\n2) 基座/正式包未同步 manifest\n3) aar 版本与 js 桥接不一致\n\n已自动使用「基础稳定抓拍」。'
+          )
+          return
+        }
+      } catch (e) {
+        this.markAiFailed(
+          'AI 未生效：插件加载异常（使用基础抓拍，点击查看原因）',
+          'requireNativePlugin 抛出异常：' + ((e && e.message) ? e.message : String(e))
+        )
+        return
+      }
       try {
         await dogDetector.init()
         this.aiDetectorReady = true
+        this.aiStatus = 'ready'
+        this.aiFailHint = ''
+        this.aiFailDetail = ''
+        this.startAiLiveLoop()
       } catch (e) {
-        console.warn('端侧检测器初始化跳过:', e.message)
+        this.markAiFailed(
+          'AI 未生效：模型初始化失败（使用基础抓拍，点击查看原因）',
+          'dog-detector.init 失败：' + ((e && e.message) ? e.message : String(e))
+        )
       }
     },
     releaseAiDetector() {
@@ -274,14 +391,71 @@ export default {
         this.aiDetectorReady = false
       }
     },
-    goBack() {
-      uni.navigateBack()
-    }
+    startAiLiveLoop() {
+      if (this.aiLiveTimer) return
+      if (!this.aiDetectorReady) return
+      this.aiLiveState = 'checking'
+      this.aiLiveFails = 0
+      const self = this
+      this.aiLiveTimer = setInterval(function () {
+        if (self.capturedImage) return
+        if (!self.aiDetectorReady) return
+        if (self.aiLiveBusy) return
+        if (!self.cameraReady) return
+        self.aiLiveBusy = true
+        self.cameraCmd = { action: 'aiFrame', ts: Date.now() }
+      }, this.AI_LIVE_INTERVAL)
+    },
+    stopAiLiveLoop() {
+      if (this.aiLiveTimer) {
+        clearInterval(this.aiLiveTimer)
+        this.aiLiveTimer = null
+      }
+      this.aiLiveBusy = false
+    },
+    async _runAiDetect(dataUrl) {
+      try {
+        const result = await dogDetector.detect({ base64: dataUrl })
+        if (!this.aiDetectorReady) return
+        if (result && result.hasPet) this.aiLiveState = 'pet'
+        else this.aiLiveState = this.aiLiveState === 'pet' ? 'empty' : 'empty'
+        this.aiLiveFails = 0
+      } catch (e) {
+        this.aiLiveFails += 1
+        if (this.aiLiveFails >= this.AI_LIVE_MAX_FAILS) {
+          this.markAiFailed(
+            'AI 实时检测失败（使用基础抓拍，点击查看原因）',
+            '实时 AI 检测连续失败：' + ((e && e.message) ? e.message : String(e)) + '\n\n已退回「基础稳定抓拍」。\n\n提示：若原生插件仅支持 filePath 输入而不支持 base64，将表现为实时检测一直失败。'
+          )
+        }
+      } finally {
+        this.aiLiveBusy = false
+      }
+    },
+    onAiBadgeTap() {
+      if (this.aiStatus === 'failed') {
+        uni.showModal({
+          title: 'AI 未生效',
+          content: this.aiFailDetail || '未记录详细原因',
+          showCancel: false,
+          confirmText: '我知道了'
+        })
+      }
+    },
+    showCameraErrorDetail() {
+      uni.showModal({
+        title: '实时取景未启动',
+        content: this.cameraErrorDetail || this.cameraErrorHint || '未记录详细原因',
+        showCancel: false,
+        confirmText: '我知道了'
+      })
+    },
+    goBack() { uni.navigateBack() }
   }
 }
 </script>
 
-<!-- ===================== 渲染层 (renderjs) ===================== -->
+<!-- ===================== 渲染层（renderjs） ===================== -->
 <script module="cam" lang="renderjs">
 export default {
   data() {
@@ -292,19 +466,16 @@ export default {
       detectTimer: null,
       captured: false,
       currentMode: 'front',
-      // 分析用 canvas（复用避免 GC）
       analysisCanvas: null,
       analysisCtx: null,
-      // 帧间对比：存上一帧灰度数据
       prevGray: null,
-      // 稳定计数器
       stableCount: 0,
-      // 连续"有内容"帧计数
-      contentCount: 0
+      contentCount: 0,
+      objectUrl: null,
+      notifiedReady: false
     }
   },
   methods: {
-    /* ========== 命令分发 ========== */
     async onCmd(cmd, _old, ownerVm) {
       if (!cmd) return
       try {
@@ -313,6 +484,7 @@ export default {
           this.stableCount = 0
           this.contentCount = 0
           this.prevGray = null
+          this.notifiedReady = false
           this.currentMode = cmd.mode
           await this.initCamera(cmd.mode, cmd.facingMode, ownerVm)
           this.startDetectLoop(ownerVm)
@@ -320,23 +492,22 @@ export default {
         if (cmd.action === 'snapshot') this.takeSnapshot(ownerVm)
         if (cmd.action === 'switch')   await this.switchCamera(ownerVm)
         if (cmd.action === 'stop')     this.stopAll()
+        if (cmd.action === 'aiFrame')  this.grabAiFrame(ownerVm)
       } catch (e) {
         console.error('[cam renderjs]', e)
+        ownerVm.callMethod('onCameraFail', (e && e.message) ? e.message : String(e))
       }
     },
 
-    /* ========== 分析循环（每 500ms） ========== */
     startDetectLoop(ownerVm) {
       this.stopDetectLoop()
-      // 创建复用的分析 canvas（缩小到 80x60 降低计算量）
       if (!this.analysisCanvas) {
         this.analysisCanvas = document.createElement('canvas')
         this.analysisCanvas.width = 80
         this.analysisCanvas.height = 60
         this.analysisCtx = this.analysisCanvas.getContext('2d', { willReadFrequently: true })
       }
-      var self = this
-      // 先等 600ms 让相机稳定
+      const self = this
       setTimeout(function() {
         ownerVm.callMethod('onDetectStateChange', 'empty')
         self.detectTimer = setInterval(function() {
@@ -344,87 +515,70 @@ export default {
         }, 500)
       }, 600)
     },
-
     stopDetectLoop() {
-      if (this.detectTimer) {
-        clearInterval(this.detectTimer)
-        this.detectTimer = null
-      }
+      if (this.detectTimer) { clearInterval(this.detectTimer); this.detectTimer = null }
     },
 
-    /* ========== 核心：纯 Canvas 帧分析 ========== */
     analyzeFrame(ownerVm) {
-      var video = this.videoEl
+      const video = this.videoEl
       if (!video || !video.videoWidth || video.readyState < 2) return
-
-      var W = 80, H = 60
-      var ctx = this.analysisCtx
-
-      // 把当前视频帧画到 80x60 小 canvas
+      const W = 80, H = 60
+      const ctx = this.analysisCtx
       ctx.drawImage(video, 0, 0, W, H)
-      var imgData = ctx.getImageData(0, 0, W, H)
-      var px = imgData.data // RGBA
+      const imgData = ctx.getImageData(0, 0, W, H)
+      const px = imgData.data
 
-      // --- 1. 提取灰度 ---
-      var gray = new Uint8Array(W * H)
-      for (var i = 0; i < W * H; i++) {
-        var r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]
+      const gray = new Uint8Array(W * H)
+      for (let i = 0; i < W * H; i++) {
+        const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]
         gray[i] = (r * 77 + g * 150 + b * 29) >> 8
       }
 
-      // --- 2. 画面中心区域的边缘密度（判断"有东西"） ---
-      // 取中间 60% 区域
-      var cx0 = Math.floor(W * 0.2), cx1 = Math.floor(W * 0.8)
-      var cy0 = Math.floor(H * 0.2), cy1 = Math.floor(H * 0.8)
-      var edgeSum = 0, edgeCount = 0
-      for (var y = cy0 + 1; y < cy1 - 1; y++) {
-        for (var x = cx0 + 1; x < cx1 - 1; x++) {
-          var idx = y * W + x
-          // Sobel-like gradient magnitude
-          var gx = gray[idx + 1] - gray[idx - 1]
-          var gy = gray[idx + W] - gray[idx - W]
+      const cx0 = Math.floor(W * 0.2), cx1 = Math.floor(W * 0.8)
+      const cy0 = Math.floor(H * 0.2), cy1 = Math.floor(H * 0.8)
+      let edgeSum = 0, edgeCount = 0
+      for (let y = cy0 + 1; y < cy1 - 1; y++) {
+        for (let x = cx0 + 1; x < cx1 - 1; x++) {
+          const idx = y * W + x
+          const gx = gray[idx + 1] - gray[idx - 1]
+          const gy = gray[idx + W] - gray[idx - W]
           edgeSum += Math.abs(gx) + Math.abs(gy)
           edgeCount++
         }
       }
-      var edgeDensity = edgeSum / edgeCount
+      const edgeDensity = edgeSum / edgeCount
 
-      // --- 3. 清晰度（全局 Laplacian 方差） ---
-      var lapSum = 0, lapCount = 0
-      for (var y = 1; y < H - 1; y++) {
-        // 每隔一行算（减少计算）
+      let lapSum = 0, lapCount = 0
+      for (let y = 1; y < H - 1; y++) {
         if (y % 2 !== 0) continue
-        for (var x = 1; x < W - 1; x++) {
-          var idx = y * W + x
-          var lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - W] - gray[idx + W]
+        for (let x = 1; x < W - 1; x++) {
+          const idx = y * W + x
+          const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - W] - gray[idx + W]
           lapSum += lap * lap
           lapCount++
         }
       }
-      var sharpness = lapSum / lapCount
+      const sharpness = lapSum / lapCount
 
-      // --- 4. 帧间差异（运动检测） ---
-      var motionScore = 0
+      let motionScore = 0
       if (this.prevGray) {
-        var diffSum = 0
-        for (var i = 0; i < W * H; i++) {
-          var d = Math.abs(gray[i] - this.prevGray[i])
+        let diffSum = 0
+        for (let i = 0; i < W * H; i++) {
+          const d = Math.abs(gray[i] - this.prevGray[i])
           if (d > 15) diffSum += d
         }
         motionScore = diffSum / (W * H)
       }
       this.prevGray = gray
 
-      // --- 5. 状态判定 ---
-      //  阈值（经验值，可微调）
-      var EDGE_THRESHOLD = 12      // 中心有足够纹理/边缘 → 有内容
-      var SHARP_THRESHOLD = 40     // Laplacian 方差 > 40 → 清晰
-      var MOTION_THRESHOLD = 3.5   // 帧差 < 3.5 → 静止
-      var STABLE_NEEDED = 2        // 连续 2 次满足 → 触发（2 * 500ms = 1 秒）
+      const EDGE_THRESHOLD = 12
+      const SHARP_THRESHOLD = 40
+      const MOTION_THRESHOLD = 3.5
+      const STABLE_NEEDED = 2
 
-      var hasContent = edgeDensity > EDGE_THRESHOLD
-      var isSharp = sharpness > SHARP_THRESHOLD
-      var isStill = motionScore < MOTION_THRESHOLD
+      const hasContent = edgeDensity > EDGE_THRESHOLD
+      const isSharp = sharpness > SHARP_THRESHOLD
+      const isStill = motionScore < MOTION_THRESHOLD
 
       if (!hasContent) {
         this.stableCount = 0
@@ -435,7 +589,6 @@ export default {
       }
 
       this.contentCount++
-      // 刚进入画面的前 2 帧不算（避免刚移入就拍）
       if (this.contentCount < 2) {
         ownerVm.callMethod('onDetectStateChange', 'empty')
         ownerVm.callMethod('onStableProgressChange', 0)
@@ -445,51 +598,41 @@ export default {
       if (!isSharp) {
         this.stableCount = Math.max(0, this.stableCount - 1)
         ownerVm.callMethod('onDetectStateChange', 'blurry')
-        var pct = Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100))
-        ownerVm.callMethod('onStableProgressChange', pct)
+        ownerVm.callMethod('onStableProgressChange', Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100)))
         return
       }
-
       if (!isStill) {
         this.stableCount = Math.max(0, Math.floor(this.stableCount * 0.5))
         ownerVm.callMethod('onDetectStateChange', 'moving')
-        var pct = Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100))
-        ownerVm.callMethod('onStableProgressChange', pct)
+        ownerVm.callMethod('onStableProgressChange', Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100)))
         return
       }
 
-      // 全部通过 → 累加稳定计数
       this.stableCount++
-      var pct = Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100))
-      ownerVm.callMethod('onStableProgressChange', pct)
+      ownerVm.callMethod('onStableProgressChange', Math.min(100, Math.round((this.stableCount / STABLE_NEEDED) * 100)))
       ownerVm.callMethod('onDetectStateChange', 'locking')
 
       if (this.stableCount >= STABLE_NEEDED) {
         this.captured = true
         this.stopDetectLoop()
-        var self = this
-        setTimeout(function() {
-          self.takeAutoSnapshot(ownerVm)
-        }, 150)
+        const self = this
+        setTimeout(function() { self.takeAutoSnapshot(ownerVm) }, 150)
       }
     },
 
-    /* ========== 自动抓拍 ========== */
     takeAutoSnapshot(ownerVm) {
-      var video = this.videoEl
+      const video = this.videoEl
       if (!video || !video.videoWidth) return
-
-      var canvas = document.createElement('canvas')
+      const canvas = document.createElement('canvas')
       canvas.width = video.videoWidth
       canvas.height = video.videoHeight
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
-      var dataUrl = canvas.toDataURL('image/jpeg', 0.95)
-
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.95)
       if (typeof plus !== 'undefined' && plus.nativeObj && plus.nativeObj.Bitmap) {
-        var bmpId = 'autosnap_' + Date.now()
-        var bmp = new plus.nativeObj.Bitmap(bmpId)
+        const bmpId = 'autosnap_' + Date.now()
+        const bmp = new plus.nativeObj.Bitmap(bmpId)
         bmp.loadBase64Data(dataUrl, function() {
-          var fn = '_doc/camera_auto_' + Date.now() + '.jpg'
+          const fn = '_doc/camera_auto_' + Date.now() + '.jpg'
           bmp.save(fn, { overwrite: true, quality: 95 }, function(e) {
             bmp.clear()
             ownerVm.callMethod('onAutoSnapshot', e.target)
@@ -506,88 +649,161 @@ export default {
       }
     },
 
-    /* ========== 初始化相机 ========== */
+    /* ========== 初始化相机（稳健版） ========== */
     async initCamera(mode, facingMode, ownerVm) {
-      var box = document.getElementById('cameraBox')
-      if (!box) return
-
+      const box = document.getElementById('cameraBox')
+      if (!box) {
+        ownerVm.callMethod('onCameraFail', 'cameraBox DOM not found')
+        return
+      }
       while (box.firstChild) box.removeChild(box.firstChild)
+      // 释放旧 objectUrl
+      if (this.objectUrl) {
+        try { URL.revokeObjectURL(this.objectUrl) } catch (e) {}
+        this.objectUrl = null
+      }
 
-      var wrap = document.createElement('div')
+      const wrap = document.createElement('div')
       wrap.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#000;'
-
-      var video = document.createElement('video')
+      const video = document.createElement('video')
       video.autoplay = true
+      video.muted = true
+      video.defaultMuted = true
+      video.playsInline = true
       video.setAttribute('playsinline', '')
       video.setAttribute('webkit-playsinline', '')
-      video.muted = true
-      video.style.cssText = 'width:100%;height:100%;object-fit:cover;'
+      video.setAttribute('muted', '')
+      video.setAttribute('autoplay', '')
+      video.controls = false
+      video.style.cssText = 'width:100%;height:100%;object-fit:cover;background:#000;'
       wrap.appendChild(video)
       this.videoEl = video
 
-      var overlay = document.createElement('div')
+      const overlay = document.createElement('div')
       overlay.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3;'
       overlay.innerHTML = this.buildSvg(mode)
       wrap.appendChild(overlay)
-
       box.appendChild(wrap)
 
       this.facing = facingMode || 'environment'
-      try {
-        await this.startStream()
+
+      const self = this
+      const notifyReady = function () {
+        if (self.notifiedReady) return
+        self.notifiedReady = true
         ownerVm.callMethod('onCameraReady')
+      }
+      video.addEventListener('loadedmetadata', notifyReady)
+      video.addEventListener('playing', notifyReady)
+      video.addEventListener('canplay', notifyReady)
+      video.addEventListener('error', function (ev) {
+        ownerVm.callMethod('onCameraFail', 'video error')
+      })
+
+      try {
+        await this.startStream(ownerVm)
+        // 再次尝试 play（部分 WebView 不自动播）
+        try { await video.play() } catch (e) {
+          console.warn('[video.play] fail:', e && e.message)
+        }
+        // 10 秒兜底：videoWidth 还是 0 就判失败
+        setTimeout(function () {
+          if (!self.notifiedReady && (!video.videoWidth || video.readyState < 2)) {
+            ownerVm.callMethod('onCameraFail', 'videoWidth=0 after 10s')
+          }
+        }, 10000)
       } catch (e) {
-        console.error('getUserMedia fail:', e)
-        ownerVm.callMethod('onCameraFail')
+        console.error('[initCamera] fail:', e)
+        ownerVm.callMethod('onCameraFail', (e && e.message) ? e.message : String(e))
       }
     },
 
-    /* ========== 视频流 ========== */
-    async startStream() {
+    /* ========== 视频流：多重回退 ========== */
+    async startStream(ownerVm) {
       this.stopStream()
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('getUserMedia not supported')
+        throw new Error('getUserMedia not supported in this WebView')
       }
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      })
-      if (this.videoEl) this.videoEl.srcObject = this.stream
+
+      const tries = [
+        { video: { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+        { video: { facingMode: { ideal: this.facing } }, audio: false },
+        { video: true, audio: false }
+      ]
+      let lastErr = null
+      for (let i = 0; i < tries.length; i++) {
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia(tries[i])
+          break
+        } catch (e) {
+          lastErr = e
+          this.stream = null
+        }
+      }
+      if (!this.stream) {
+        throw lastErr || new Error('getUserMedia returned no stream')
+      }
+
+      const video = this.videoEl
+      if (!video) throw new Error('video element missing')
+
+      // 优先 srcObject，失败回退 createObjectURL
+      let bound = false
+      try {
+        video.srcObject = this.stream
+        bound = true
+      } catch (e) {
+        console.warn('[srcObject] fail, fallback to createObjectURL:', e && e.message)
+      }
+      if (!bound) {
+        try {
+          this.objectUrl = URL.createObjectURL(this.stream)
+          video.src = this.objectUrl
+          bound = true
+        } catch (e) {
+          throw new Error('bind stream failed: ' + (e && e.message))
+        }
+      }
     },
 
     stopStream() {
       if (this.stream) {
-        this.stream.getTracks().forEach(function(t) { t.stop() })
+        try { this.stream.getTracks().forEach(function(t) { t.stop() }) } catch (e) {}
         this.stream = null
+      }
+      if (this.objectUrl) {
+        try { URL.revokeObjectURL(this.objectUrl) } catch (e) {}
+        this.objectUrl = null
       }
     },
 
     async switchCamera(ownerVm) {
       this.facing = this.facing === 'environment' ? 'user' : 'environment'
-      try { await this.startStream() } catch (e) { console.error('switch fail', e) }
+      try {
+        await this.startStream(ownerVm)
+        try { await this.videoEl.play() } catch (e) {}
+      } catch (e) { console.error('switch fail', e) }
     },
 
     /* ========== 手动快照 ========== */
     takeSnapshot(ownerVm) {
       this.captured = true
       this.stopDetectLoop()
-
-      var video = this.videoEl
+      const video = this.videoEl
       if (!video || !video.videoWidth) {
-        ownerVm.callMethod('onCameraFail')
+        ownerVm.callMethod('onCameraFail', 'snapshot but videoWidth=0')
         return
       }
-      var canvas = document.createElement('canvas')
+      const canvas = document.createElement('canvas')
       canvas.width = video.videoWidth
       canvas.height = video.videoHeight
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
-      var dataUrl = canvas.toDataURL('image/jpeg', 0.92)
-
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92)
       if (typeof plus !== 'undefined' && plus.nativeObj && plus.nativeObj.Bitmap) {
-        var bmpId = 'snap_' + Date.now()
-        var bmp = new plus.nativeObj.Bitmap(bmpId)
+        const bmpId = 'snap_' + Date.now()
+        const bmp = new plus.nativeObj.Bitmap(bmpId)
         bmp.loadBase64Data(dataUrl, function() {
-          var fn = '_doc/camera_' + Date.now() + '.jpg'
+          const fn = '_doc/camera_' + Date.now() + '.jpg'
           bmp.save(fn, { overwrite: true, quality: 92 }, function(e) {
             bmp.clear()
             ownerVm.callMethod('onSnapshotReady', e.target)
@@ -607,7 +823,29 @@ export default {
     stopAll() {
       this.stopDetectLoop()
       this.stopStream()
-      if (this.videoEl) { this.videoEl.srcObject = null; this.videoEl = null }
+      if (this.videoEl) { try { this.videoEl.srcObject = null } catch (e) {}; this.videoEl = null }
+    },
+
+    /* ========== AI 抽帧缩略图 ========== */
+    grabAiFrame(ownerVm) {
+      try {
+        const video = this.videoEl
+        if (!video || !video.videoWidth || video.readyState < 2) {
+          ownerVm.callMethod('onAiFrame', '')
+          return
+        }
+        let tw = 240, th = 180
+        if (video.videoWidth && video.videoHeight) {
+          th = Math.round(tw * (video.videoHeight / video.videoWidth))
+        }
+        const c = document.createElement('canvas')
+        c.width = tw
+        c.height = th
+        c.getContext('2d').drawImage(video, 0, 0, tw, th)
+        ownerVm.callMethod('onAiFrame', c.toDataURL('image/jpeg', 0.75))
+      } catch (e) {
+        ownerVm.callMethod('onAiFrame', '')
+      }
     },
 
     /* ========== SVG 虚线轮廓 ========== */
@@ -616,7 +854,6 @@ export default {
       if (mode === 'side')  return this.svgSide()
       return this.svgNose()
     },
-
     svgFront() {
       return '<svg viewBox="0 0 500 440" style="width:88vw;max-width:600px;height:auto;">'
         + '<ellipse cx="250" cy="230" rx="150" ry="170" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="2.5" stroke-dasharray="14 8"/>'
@@ -627,36 +864,11 @@ export default {
         + '<ellipse cx="250" cy="310" rx="28" ry="23" fill="none" stroke="rgba(16,185,129,0.95)" stroke-width="2.5" stroke-dasharray="10 6"/>'
         + '</svg>'
     },
-
     svgSide() {
       return '<svg viewBox="60 0 460 400" style="width:125vw;max-width:950px;height:auto;">'
-        + '<path d="'
-        + 'M 75,185'
-        + ' C 70,155 92,118 125,102'
-        + ' C 142,94 148,62 160,44'
-        + ' C 174,28 180,74 183,98'
-        + ' L 200,96'
-        + ' Q 320,78 440,96'
-        + ' C 468,102 495,52 515,32'
-        + ' C 520,27 518,65 504,100'
-        + ' C 492,128 486,152 484,172'
-        + ' L 478,305'
-        + ' Q 476,338 468,355'
-        + ' L 452,355'
-        + ' Q 444,338 442,305'
-        + ' L 432,248'
-        + ' Q 365,275 295,275'
-        + ' L 238,305'
-        + ' Q 236,338 228,355'
-        + ' L 212,355'
-        + ' Q 204,338 202,305'
-        + ' L 192,248'
-        + ' C 158,232 122,214 100,200'
-        + ' C 80,190 75,185 75,185 Z'
-        + '" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="2.5" stroke-dasharray="14 8" stroke-linejoin="round"/>'
+        + '<path d="M 75,185 C 70,155 92,118 125,102 C 142,94 148,62 160,44 C 174,28 180,74 183,98 L 200,96 Q 320,78 440,96 C 468,102 495,52 515,32 C 520,27 518,65 504,100 C 492,128 486,152 484,172 L 478,305 Q 476,338 468,355 L 452,355 Q 444,338 442,305 L 432,248 Q 365,275 295,275 L 238,305 Q 236,338 228,355 L 212,355 Q 204,338 202,305 L 192,248 C 158,232 122,214 100,200 C 80,190 75,185 75,185 Z" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="2.5" stroke-dasharray="14 8" stroke-linejoin="round"/>'
         + '</svg>'
     },
-
     svgNose() {
       return '<svg viewBox="0 0 340 340" style="width:55vw;max-width:340px;height:auto;">'
         + '<circle cx="170" cy="170" r="165" fill="none" stroke="rgba(255,255,255,0.62)" stroke-width="3" stroke-dasharray="16 8"/>'
@@ -686,9 +898,9 @@ export default {
   position: absolute;
   left: 0; top: 0; right: 0; bottom: 0;
   z-index: 1;
+  background: #000;
 }
 
-/* ---- 顶部栏 ---- */
 .top-bar {
   position: fixed;
   left: 0; top: 0; right: 0;
@@ -709,7 +921,6 @@ export default {
 .tb-title { font-size: 32rpx; font-weight: 600; color: #fff; }
 .tb-spacer { width: 72rpx; }
 
-/* ---- 模式胶囊 ---- */
 .mode-pill {
   position: fixed;
   top: 150rpx;
@@ -726,7 +937,6 @@ export default {
   border-radius: 28rpx;
 }
 
-/* ---- 检测状态提示 ---- */
 .detect-status {
   position: fixed;
   top: 210rpx;
@@ -740,33 +950,55 @@ export default {
   padding: 8rpx 28rpx;
   border-radius: 24rpx;
   font-weight: 500;
-}
-.detect-init .detect-text {
+  color: #fff;
   background: rgba(100,100,100,0.7);
-  color: #ccc;
 }
-.detect-empty .detect-text {
-  background: rgba(59,130,246,0.6);
-  color: #fff;
-}
+.detect-init .detect-text { background: rgba(100,100,100,0.7); color: #ccc; }
+.detect-empty .detect-text { background: rgba(59,130,246,0.6); }
 .detect-blurry .detect-text,
-.detect-moving .detect-text {
-  background: rgba(245,158,11,0.7);
-  color: #fff;
-}
-.detect-locking .detect-text {
-  background: rgba(16,185,129,0.8);
-  color: #fff;
-}
-.detect-captured .detect-text {
-  background: rgba(16,185,129,0.95);
-  color: #fff;
-}
+.detect-moving .detect-text { background: rgba(245,158,11,0.7); }
+.detect-locking .detect-text { background: rgba(16,185,129,0.8); }
+.detect-captured .detect-text { background: rgba(16,185,129,0.95); }
 
-/* ---- 抓拍进度条 ---- */
+/* AI 徽章 */
+.ai-badge-wrap {
+  position: fixed;
+  top: 270rpx;
+  left: 0; right: 0;
+  z-index: 21;
+  display: flex;
+  justify-content: center;
+  padding: 0 40rpx;
+}
+.ai-badge {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 10rpx 24rpx;
+  border-radius: 26rpx;
+  box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.25);
+}
+.ai-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 7rpx;
+  margin-right: 12rpx;
+  background: #e5e7eb;
+}
+.ai-dot-init { background: #dbeafe; }
+.ai-dot-ready { background: #a7f3d0; }
+.ai-dot-failed { background: #fca5a5; }
+.ai-badge-text { font-size: 24rpx; color: #fff; font-weight: 500; }
+.ai-badge-init { background: rgba(59,130,246,0.85); }
+.ai-badge-idle { background: rgba(16,185,129,0.75); }
+.ai-badge-checking { background: rgba(59,130,246,0.85); }
+.ai-badge-pet { background: rgba(16,185,129,0.95); }
+.ai-badge-empty { background: rgba(245,158,11,0.9); }
+.ai-badge-failed { background: rgba(107,114,128,0.92); }
+
 .capture-progress-wrap {
   position: fixed;
-  top: 268rpx;
+  top: 330rpx;
   left: 80rpx;
   right: 80rpx;
   z-index: 20;
@@ -782,7 +1014,23 @@ export default {
   transition: width 0.3s ease;
 }
 
-/* ---- 提示 ---- */
+.cam-err-wrap {
+  position: fixed;
+  top: 380rpx;
+  left: 40rpx; right: 40rpx;
+  z-index: 22;
+  display: flex;
+  justify-content: center;
+}
+.cam-err-text {
+  font-size: 22rpx;
+  color: #fff;
+  background: rgba(220,38,38,0.88);
+  padding: 8rpx 22rpx;
+  border-radius: 20rpx;
+  text-align: center;
+}
+
 .hint-bar {
   position: fixed;
   left: 40rpx; right: 40rpx;
@@ -800,7 +1048,6 @@ export default {
   text-align: center;
 }
 
-/* ---- 底部控制栏 ---- */
 .ctrl-bar {
   position: fixed;
   left: 0; right: 0; bottom: 0;
@@ -831,7 +1078,6 @@ export default {
   background: #fff;
 }
 
-/* ---- 预览 ---- */
 .preview-stage {
   position: fixed;
   left: 0; top: 0; right: 0; bottom: 0;
@@ -856,7 +1102,6 @@ export default {
   font-weight: 600;
   padding: 10rpx 36rpx;
   border-radius: 28rpx;
-  box-shadow: 0 4rpx 16rpx rgba(16,185,129,0.4);
 }
 .preview-bar {
   display: flex;
@@ -870,17 +1115,11 @@ export default {
   display: flex; align-items: center; justify-content: center;
   border-radius: 48rpx;
 }
-.pbtn-retake {
-  background: rgba(255,255,255,0.15);
-  border: 2rpx solid rgba(255,255,255,0.3);
-}
-.pbtn-ok {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-}
+.pbtn-retake { background: rgba(255,255,255,0.15); border: 2rpx solid rgba(255,255,255,0.3); }
+.pbtn-ok { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 .pbtn-text { font-size: 30rpx; font-weight: 600; color: #fff; }
 .pbtn-disabled { opacity: 0.5; pointer-events: none; }
 
-/* ---- AI 检测中遮罩 ---- */
 .ai-checking-overlay {
   position: absolute;
   left: 0; top: 0; right: 0; bottom: 0;

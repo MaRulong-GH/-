@@ -168,8 +168,18 @@ const openCamera = (mode: 'front' | 'side' | 'nose') => {
     itemList: ['拍摄照片', '从相册选择'],
     success: (res) => {
       if (res.tapIndex === 0) {
-        // 暂时固定使用稳定的 camera.vue：避免 camera-native.nvue 在你当前编译链路下白屏。
-        uni.navigateTo({ url: `/pages/dog/camera?mode=${mode}` })
+        // 拍摄页走 video + SVG + absolute 的 vue 页面（含稳定抓拍与非阻塞 AI）
+        uni.navigateTo({
+          url: `/pages/dog/camera?mode=${mode}`,
+          fail: (err) => {
+            console.error('[register] navigateTo camera:', err)
+            uni.showToast({
+              title: err?.errMsg || '无法打开拍摄页',
+              icon: 'none',
+              duration: 2500
+            })
+          }
+        })
       } else if (res.tapIndex === 1) {
         chooseFromAlbum(mode)
       }

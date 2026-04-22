@@ -90,15 +90,6 @@
       }
     },
     {
-      "path": "pages/dog/camera-native",
-      "style": {
-        "navigationBarTitleText": "拍摄照片",
-        "navigationBarBackgroundColor": "#000000",
-        "navigationBarTextStyle": "white",
-        "navigationStyle": "custom"
-      }
-    },
-    {
       "path": "pages/stray/list",
       "style": {
         "navigationBarTitleText": "流浪宠物",
