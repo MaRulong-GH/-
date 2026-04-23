@@ -26,3 +26,7 @@ dog-detector/android/local.properties
 dog-detector/android/build/
 dog-detector/android/.gradle/
 
+# 训练配置副本（由 *_example.py 复制得到，含本机路径；若需入库可删掉下列两行）
+training/dog_config.py
+training/cat_config.py
+

@@ -280,7 +280,7 @@ def create_dataloaders(
         data_root: 主数据集根目录
         use_gpu: 是否使用 GPU，如果为 True 则启用 pin_memory 以加速数据传输
         use_strong_augmentation: 是否使用强数据增强（提升泛化能力）
-        dataset_name: 数据集类型 - "stanford_dogs", "dogfacenet", "combined"
+        dataset_name: 数据集类型 - "stanford_dogs", "dogfacenet", "catfacenet", "combined"
         stanford_dogs_root: combined 模式下 Stanford Dogs 的路径
     """
     import torch
@@ -289,18 +289,19 @@ def create_dataloaders(
     train_transform = get_transforms(image_size, is_train=True, use_strong_augmentation=use_strong_augmentation)
     test_transform = get_transforms(image_size, is_train=False)
     
-    valid = ("stanford_dogs", "dogfacenet", "combined")
+    valid = ("stanford_dogs", "dogfacenet", "catfacenet", "combined")
     if dataset_name not in valid:
         raise ValueError(
             f"dataset_name={dataset_name!r} 无效，请使用 {valid}。"
             f"数据文件夹路径应设在 data_root，勿把文件夹名写成 dataset_name。"
         )
 
-    if dataset_name == "dogfacenet":
+    if dataset_name in ("dogfacenet", "catfacenet"):
         from dogfacenet_dataset import DogFaceNetDataset
         train_base = DogFaceNetDataset(root=data_root, split="train", transform=train_transform)
         test_base = DogFaceNetDataset(root=data_root, split="test", transform=test_transform)
-        logger.info(f"使用 DogFaceNet 数据集（个体识别），{len(train_base.classes)} 个个体")
+        species = "狗" if dataset_name == "dogfacenet" else "猫"
+        logger.info(f"使用按文件夹个体识别数据集（{species}），{len(train_base.classes)} 个个体，root={data_root}")
     elif dataset_name == "combined":
         from dogfacenet_dataset import DogFaceNetDataset
         # 合并两个数据集

@@ -6,8 +6,8 @@
 策略: Backbone 冻结 → 解冻分阶段训练
 
 配置说明:
-    - 所有训练配置都在 training/config.py 中定义
-    - 直接运行 train.py 会使用 config.py 中的所有配置
+    - 从 dog_config_example.py / cat_config_example.py 复制为 dog_config.py 或 cat_config.py
+    - training/config.py 仅负责导入 TrainingConfig（见该文件说明）
 """
 import os
 import sys
