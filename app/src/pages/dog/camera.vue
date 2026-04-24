@@ -119,7 +119,11 @@ export default {
       AI_LIVE_MAX_FAILS: 3,
       aiLiveState: 'idle',
       aiFailHint: '',
-      aiFailDetail: ''
+      aiFailDetail: '',
+
+      /** AI init 完成后用于门控：仅当 AI 可用且上一帧未检出宠时禁止自动稳定/自动抓拍（手动快门仍可用） */
+      aiInitDone: false,
+      lastLiveHasPet: false
     }
   },
   computed: {
@@ -175,7 +179,12 @@ export default {
   onReady() {
     this.ensureAppPermissions(() => {
       this.initCamera()
-      this.initAiDetector()
+      /* 必须先让 cameraCmd(init) 进入视图层；若紧接着同步执行 initAiDetector，
+         插件不可用时会立刻 pushAutoGate(updateGate)，在同一时刻覆盖掉 init，
+         renderjs 收不到拉流指令 → 黑屏超时。延后到下一帧再跑 AI。 */
+      this.$nextTick(() => {
+        this.initAiDetector()
+      })
     })
   },
   onUnload() {
@@ -197,6 +206,16 @@ export default {
         }
       } catch (e) {}
       done && done()
+    },
+    /** AI 不可用 → 允许自动稳定；AI 可用 → 仅检出宠物后允许自动稳定（与流程图一致） */
+    computeAllowAutoStable() {
+      if (!this.aiInitDone) return true
+      if (!this.aiDetectorReady) return true
+      return !!this.lastLiveHasPet
+    },
+    pushAutoGate() {
+      const allowAutoStable = this.computeAllowAutoStable()
+      this.cameraCmd = { action: 'updateGate', allowAutoStable, ts: Date.now() }
     },
     initCamera() {
       clearTimeout(this.failTimer)
@@ -225,6 +244,7 @@ export default {
       this.cameraErrorHint = ''
       this.cameraErrorDetail = ''
       clearTimeout(this.failTimer)
+      this.pushAutoGate()
     },
     onCameraFail(msg) {
       this.cameraReady = false
@@ -302,10 +322,12 @@ export default {
       this.detectState = 'init'
       this.stableProgress = 0
       this.aiResult = null
+      this.lastLiveHasPet = false
       this.stopAiLiveLoop()
       this.$nextTick(() => {
         this.initCamera()
         if (this.aiDetectorReady) this.startAiLiveLoop()
+        this.pushAutoGate()
       })
     },
     async confirmPhoto() {
@@ -352,37 +374,43 @@ export default {
       this.aiFailHint = hint
       this.aiFailDetail = detail
       this.stopAiLiveLoop()
+      this.pushAutoGate()
     },
     async initAiDetector() {
       this.aiStatus = 'init'
       this.aiDetectorReady = false
       try {
-        if (!dogDetector.isAvailable()) {
+        try {
+          if (!dogDetector.isAvailable()) {
+            this.markAiFailed(
+              'AI 未生效：未检测到原生插件（使用基础抓拍，点击查看原因）',
+              'dog-detector 原生插件不可用。\n\n可能原因：\n1) 打包时未勾选 dog-detector\n2) 基座/正式包未同步 manifest\n3) aar 版本与 js 桥接不一致\n\n已自动使用「基础稳定抓拍」。'
+            )
+            return
+          }
+        } catch (e) {
           this.markAiFailed(
-            'AI 未生效：未检测到原生插件（使用基础抓拍，点击查看原因）',
-            'dog-detector 原生插件不可用。\n\n可能原因：\n1) 打包时未勾选 dog-detector\n2) 基座/正式包未同步 manifest\n3) aar 版本与 js 桥接不一致\n\n已自动使用「基础稳定抓拍」。'
+            'AI 未生效：插件加载异常（使用基础抓拍，点击查看原因）',
+            'requireNativePlugin 抛出异常：' + ((e && e.message) ? e.message : String(e))
           )
           return
         }
-      } catch (e) {
-        this.markAiFailed(
-          'AI 未生效：插件加载异常（使用基础抓拍，点击查看原因）',
-          'requireNativePlugin 抛出异常：' + ((e && e.message) ? e.message : String(e))
-        )
-        return
-      }
-      try {
-        await dogDetector.init()
-        this.aiDetectorReady = true
-        this.aiStatus = 'ready'
-        this.aiFailHint = ''
-        this.aiFailDetail = ''
-        this.startAiLiveLoop()
-      } catch (e) {
-        this.markAiFailed(
-          'AI 未生效：模型初始化失败（使用基础抓拍，点击查看原因）',
-          'dog-detector.init 失败：' + ((e && e.message) ? e.message : String(e))
-        )
+        try {
+          await dogDetector.init()
+          this.aiDetectorReady = true
+          this.aiStatus = 'ready'
+          this.aiFailHint = ''
+          this.aiFailDetail = ''
+          this.startAiLiveLoop()
+        } catch (e) {
+          this.markAiFailed(
+            'AI 未生效：模型初始化失败（使用基础抓拍，点击查看原因）',
+            'dog-detector.init 失败：' + ((e && e.message) ? e.message : String(e))
+          )
+        }
+      } finally {
+        this.aiInitDone = true
+        this.pushAutoGate()
       }
     },
     releaseAiDetector() {
@@ -417,8 +445,14 @@ export default {
       try {
         const result = await dogDetector.detect({ base64: dataUrl })
         if (!this.aiDetectorReady) return
-        if (result && result.hasPet) this.aiLiveState = 'pet'
-        else this.aiLiveState = this.aiLiveState === 'pet' ? 'empty' : 'empty'
+        if (result && result.hasPet) {
+          this.aiLiveState = 'pet'
+          this.lastLiveHasPet = true
+        } else {
+          this.aiLiveState = 'empty'
+          this.lastLiveHasPet = false
+        }
+        this.pushAutoGate()
         this.aiLiveFails = 0
       } catch (e) {
         this.aiLiveFails += 1
@@ -472,7 +506,9 @@ export default {
       stableCount: 0,
       contentCount: 0,
       objectUrl: null,
-      notifiedReady: false
+      notifiedReady: false,
+      /** 由逻辑层 updateGate 同步：false 时仅跳过自动稳定/自动抓拍，手动快门不变 */
+      allowAutoStable: true
     }
   },
   methods: {
@@ -488,6 +524,10 @@ export default {
           this.currentMode = cmd.mode
           await this.initCamera(cmd.mode, cmd.facingMode, ownerVm)
           this.startDetectLoop(ownerVm)
+        }
+        if (cmd.action === 'updateGate') {
+          this.allowAutoStable = cmd.allowAutoStable !== false
+          return
         }
         if (cmd.action === 'snapshot') this.takeSnapshot(ownerVm)
         if (cmd.action === 'switch')   await this.switchCamera(ownerVm)
@@ -522,6 +562,14 @@ export default {
     analyzeFrame(ownerVm) {
       const video = this.videoEl
       if (!video || !video.videoWidth || video.readyState < 2) return
+      if (!this.allowAutoStable) {
+        this.stableCount = 0
+        this.contentCount = 0
+        this.prevGray = null
+        ownerVm.callMethod('onDetectStateChange', 'empty')
+        ownerVm.callMethod('onStableProgressChange', 0)
+        return
+      }
       const W = 80, H = 60
       const ctx = this.analysisCtx
       ctx.drawImage(video, 0, 0, W, H)

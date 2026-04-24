@@ -2,8 +2,8 @@
     "name" : "宠物犬识别",
     "appid" : "__UNI__D351580",
     "description" : "宠物犬识别服务APP - 走失犬只寻回与身份核验",
-    "versionName" : "1.2.1",
-    "versionCode" : 121,
+    "versionName" : "1.3.2",
+    "versionCode" : 132,
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,
@@ -24,7 +24,7 @@
                 "__plugin_info__" : {
                     "name" : "dog-detector",
                     "description" : "端侧 YOLOv8n 宠物检测",
-                    "platforms" : "Android,iOS",
+                    "platforms" : "Android",
                     "url" : "",
                     "android_package_name" : "",
                     "ios_bundle_id" : "",
