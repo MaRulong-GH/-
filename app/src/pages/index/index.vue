@@ -148,13 +148,17 @@
               <text class="summary-label">总用户数</text>
             </view>
           </view>
-          <view class="summary-card dogs">
+          <view class="summary-card pets">
             <view class="summary-icon">
-              <text class="icon-text">🐕</text>
+              <text class="icon-text">🐾</text>
             </view>
-            <view class="summary-text">
-              <text class="summary-value">{{ overview?.totalDogs ?? '--' }}</text>
-              <text class="summary-label">注册犬只</text>
+            <view class="summary-text summary-pets-text">
+              <text class="summary-value">{{ totalPetsDisplay }}</text>
+              <text class="summary-label">注册宠物</text>
+              <view class="pets-split">
+                <text class="pets-split-line">犬 {{ overview?.totalDogs ?? '--' }}</text>
+                <text class="pets-split-line">猫 {{ overview?.totalCats ?? '--' }}</text>
+              </view>
             </view>
           </view>
           <view class="summary-card search">
@@ -183,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../stores/user'
 import { getLatestSearchRecords, type SearchRecordItem } from '../../api/search'
@@ -193,6 +197,16 @@ import { getImageUrl } from '../../utils/request'
 const userStore = useUserStore()
 const searchRecords = ref<SearchRecordItem[]>([])
 const overview = ref<StatisticsOverview>()
+
+/** 犬 + 猫；旧接口无 totalCats 时按 0 计 */
+const totalPetsDisplay = computed(() => {
+  const o = overview.value
+  if (!o) return '--'
+  const dogs = o.totalDogs
+  if (dogs === undefined || dogs === null) return '--'
+  const cats = o.totalCats ?? 0
+  return String(Number(dogs) + Number(cats))
+})
 
 const fetchRecords = async () => {
   try {
@@ -360,8 +374,25 @@ onShow(() => {
   background: linear-gradient(135deg, #3b82f6, #2563eb);
 }
 
-.summary-card.dogs .summary-icon {
+.summary-card.pets .summary-icon {
   background: linear-gradient(135deg, #22c55e, #16a34a);
+}
+
+.summary-pets-text {
+  min-width: 0;
+}
+
+.pets-split {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  margin-top: 6rpx;
+}
+
+.pets-split-line {
+  font-size: 22rpx;
+  color: #6b7280;
+  line-height: 1.35;
 }
 
 .summary-card.search .summary-icon {

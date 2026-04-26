@@ -7,6 +7,27 @@
       <text class="intro-desc">上传或拍摄走失宠物的照片，系统将自动识别并匹配已注册的宠物信息</text>
     </view>
 
+    <!-- 宠物类型（犬 / 猫） -->
+    <view class="pet-kind-section">
+      <text class="pet-kind-label">宠物类型</text>
+      <view class="pet-kind-row">
+        <view
+          class="pet-kind-chip"
+          :class="{ active: petKind === 'dog' }"
+          @click="petKind = 'dog'"
+        >
+          <text class="pet-kind-text">狗狗</text>
+        </view>
+        <view
+          class="pet-kind-chip"
+          :class="{ active: petKind === 'cat' }"
+          @click="petKind = 'cat'"
+        >
+          <text class="pet-kind-text">猫咪</text>
+        </view>
+      </view>
+    </view>
+
     <!-- 定位状态 -->
     <view class="location-bar" v-if="locationText">
       <text class="location-icon">📍</text>
@@ -68,7 +89,7 @@
           </view>
         </view>
 
-        <!-- 该主人名下的犬只列表 -->
+        <!-- 该主人名下的宠物列表（接口字段仍为 dogs，猫寻主时存的是猫档案） -->
         <view class="dog-list-under-owner">
           <view
             class="dog-card-vertical"
@@ -102,7 +123,7 @@
                 class="dog-photo-full"
                 @error="handleImageError"
               />
-              <view v-else class="dog-photo-placeholder-full">🐕</view>
+              <view v-else class="dog-photo-placeholder-full">{{ resultPetEmoji }}</view>
               <view class="similarity-tag">
                 {{ (dog.similarity * 100).toFixed(0) }}%
               </view>
@@ -145,18 +166,18 @@
     <view class="stray-registered" v-if="strayRegistered && strayDog">
       <view class="stray-card">
         <view class="stray-icon">🐾</view>
-        <text class="stray-title">已自动登记为流浪宠物</text>
+        <text class="stray-title">{{ lastPetKind === 'cat' ? '已自动登记为流浪猫' : '已自动登记为流浪宠物' }}</text>
         <text class="stray-desc">
-          系统未找到高度匹配的宠物，已将该宠物自动登记入库，方便日后主人寻找。
+          系统未找到高度匹配的{{ lastPetKind === 'cat' ? '猫咪' : '宠物' }}，已自动登记入库，方便日后主人寻找。
         </text>
         <view class="stray-info">
           <view class="stray-info-row">
-            <text class="stray-label">宠物编号</text>
-            <text class="stray-value">{{ strayDog.dogId }}</text>
+            <text class="stray-label">{{ lastPetKind === 'cat' ? '猫咪编号' : '宠物编号' }}</text>
+            <text class="stray-value">{{ strayDisplayId }}</text>
           </view>
           <view class="stray-info-row">
-            <text class="stray-label">登记名称</text>
-            <text class="stray-value highlight">{{ strayDog.dogName }}</text>
+            <text class="stray-label">{{ lastPetKind === 'cat' ? '登记名称' : '登记名称' }}</text>
+            <text class="stray-value highlight">{{ strayDisplayName }}</text>
           </view>
           <view class="stray-info-row" v-if="strayDog.address">
             <text class="stray-label">发现地点</text>
@@ -166,8 +187,15 @@
       </view>
     </view>
 
+    <!-- 流浪猫自动登记失败（如数据库未允许 user_id 为空） -->
+    <view class="stray-error-card" v-if="searched && strayRegisterError">
+      <text class="stray-error-title">流浪猫登记未成功</text>
+      <text class="stray-error-text">{{ strayRegisterError }}</text>
+      <text class="stray-error-hint">请确认已执行库迁移 V17（cats.user_id 可为 NULL），并检查 ai-service Milvus 是否正常。</text>
+    </view>
+
     <!-- 无结果提示（非自动登记的情况） -->
-    <view class="no-result" v-if="searched && groupedResults.length === 0 && !strayRegistered">
+    <view class="no-result" v-if="searched && groupedResults.length === 0 && !strayRegistered && !strayRegisterError">
       <view class="no-result-icon">😔</view>
       <text class="no-result-text">未找到匹配的宠物</text>
       <text class="no-result-hint">请尝试上传更清晰的照片</text>
@@ -176,8 +204,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { searchByImage } from '../../api/search'
+import { ref, computed, onMounted } from 'vue'
+import { searchByImage, searchCatByImage } from '../../api/search'
 import { getImageUrl } from '../../utils/request'
 import { get } from '../../utils/request'
 
@@ -220,18 +248,41 @@ interface SearchResult {
   ownerAddress?: string
 }
 
+const petKind = ref<'dog' | 'cat'>('dog')
+/** 最近一次搜索接口返回的 petKind，用于流浪提示文案 */
+const lastPetKind = ref<'dog' | 'cat'>('dog')
+
 const selectedImage = ref('')
 const searching = ref(false)
 const searched = ref(false)
 const searchResults = ref<SearchResult[]>([])
 const groupedResults = ref<OwnerGroup[]>([])
 const strayRegistered = ref(false)
-const strayDog = ref<{ dogId: number; dogName: string; address?: string } | null>(null)
+const strayDog = ref<{ dogId: number; dogName: string; address?: string; catId?: number; catName?: string } | null>(
+  null
+)
+const strayRegisterError = ref('')
+
+const strayDisplayId = computed(() => {
+  const s = strayDog.value
+  if (!s) return ''
+  if (lastPetKind.value === 'cat' && s.catId != null) return String(s.catId)
+  return String(s.dogId)
+})
+
+const strayDisplayName = computed(() => {
+  const s = strayDog.value
+  if (!s) return ''
+  if (lastPetKind.value === 'cat' && s.catName) return s.catName
+  return s.dogName
+})
 
 const locating = ref(false)
 const latitude = ref<number | null>(null)
 const longitude = ref<number | null>(null)
 const locationText = ref('')
+
+const resultPetEmoji = computed(() => (lastPetKind.value === 'cat' ? '🐱' : '🐕'))
 
 // 页面加载时自动获取位置
 onMounted(() => {
@@ -306,6 +357,7 @@ const chooseImage = () => {
       groupedResults.value = []
       strayRegistered.value = false
       strayDog.value = null
+      strayRegisterError.value = ''
     }
   })
 }
@@ -320,25 +372,50 @@ const startSearch = async () => {
   searched.value = false
   strayRegistered.value = false
   strayDog.value = null
+  strayRegisterError.value = ''
 
   try {
-    const res = await searchByImage(
-      selectedImage.value,
-      10,
-      latitude.value ?? undefined,
-      longitude.value ?? undefined,
-      locationText.value || undefined
-    )
+    const res =
+      petKind.value === 'cat'
+        ? await searchCatByImage(
+            selectedImage.value,
+            10,
+            latitude.value ?? undefined,
+            longitude.value ?? undefined,
+            locationText.value || undefined
+          )
+        : await searchByImage(
+            selectedImage.value,
+            10,
+            latitude.value ?? undefined,
+            longitude.value ?? undefined,
+            locationText.value || undefined
+          )
     const data = res.data || {}
+    lastPetKind.value = (data.petKind as 'dog' | 'cat') || petKind.value
     const results = data.results || []
     searchResults.value = results
     groupedResults.value = data.groupedResults || []
     searched.value = true
 
-    if (data.strayRegistered && data.strayDog) {
+    strayRegisterError.value = typeof data.strayRegisterError === 'string' ? data.strayRegisterError : ''
+    if (strayRegisterError.value) {
+      uni.showToast({ title: strayRegisterError.value, icon: 'none', duration: 3200 })
+    } else if (data.strayRegistered && data.strayDog) {
       strayRegistered.value = true
-      strayDog.value = data.strayDog
-      uni.showToast({ title: '已自动登记为流浪宠物', icon: 'none', duration: 2500 })
+      const sd = data.strayDog as { dogId: number; dogName: string; address?: string; catId?: number; catName?: string }
+      const sc = data.strayCat as { catId?: number; catName?: string; address?: string } | undefined
+      strayDog.value = {
+        ...sd,
+        catId: sc?.catId ?? sd.catId ?? sd.dogId,
+        catName: sc?.catName ?? sd.catName ?? sd.dogName,
+        address: sc?.address ?? sd.address
+      }
+      uni.showToast({
+        title: lastPetKind.value === 'cat' ? '已自动登记为流浪猫' : '已自动登记为流浪宠物',
+        icon: 'none',
+        duration: 2500
+      })
     } else if (groupedResults.value.length > 0) {
       const dogCount = groupedResults.value.reduce((s, g) => s + g.dogs.length, 0)
       uni.showToast({ title: `匹配${dogCount}只，${groupedResults.value.length}位主人`, icon: 'none' })
@@ -381,6 +458,28 @@ const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
     ownerAddress: group.ownerAddress,
   }
   const searchData = encodeURIComponent(JSON.stringify(merged))
+  if (lastPetKind.value === 'cat') {
+    const catPayload = {
+      id: dog.dogId,
+      name: dog.dogName,
+      breed: dog.breed || '',
+      color: dog.color || '',
+      gender: 'UNKNOWN',
+      status: dog.status || 'ACTIVE',
+      birthDate: '',
+      description: '',
+      latitude: null,
+      longitude: null,
+      address: dog.dogAddress || '',
+      imagePath: dog.dogImagePath,
+      imagePaths: dog.dogImagePaths
+    }
+    const catData = encodeURIComponent(JSON.stringify(catPayload))
+    uni.navigateTo({
+      url: `/pages/cat/edit?id=${dog.dogId}&catData=${catData}`
+    })
+    return
+  }
   uni.navigateTo({
     url: `/pages/dog/detail?id=${dog.dogId}&from=search&searchData=${searchData}`
   })
@@ -420,6 +519,51 @@ const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
   font-size: 26rpx;
   color: rgba(255, 255, 255, 0.9);
   line-height: 1.6;
+}
+
+.pet-kind-section {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx 28rpx;
+  margin-bottom: 20rpx;
+}
+
+.pet-kind-label {
+  font-size: 28rpx;
+  color: #333333;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 16rpx;
+}
+
+.pet-kind-row {
+  display: flex;
+  gap: 20rpx;
+}
+
+.pet-kind-chip {
+  flex: 1;
+  text-align: center;
+  padding: 22rpx 0;
+  border-radius: 14rpx;
+  background: #f3f4f6;
+  border: 3rpx solid transparent;
+}
+
+.pet-kind-chip.active {
+  background: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.pet-kind-text {
+  font-size: 30rpx;
+  color: #666666;
+  font-weight: 500;
+}
+
+.pet-kind-chip.active .pet-kind-text {
+  color: #2563eb;
+  font-weight: 600;
 }
 
 /* 定位状态栏 */
@@ -827,6 +971,38 @@ const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
 .stray-value.highlight {
   color: #d97706;
   font-weight: bold;
+}
+
+.stray-error-card {
+  background: #fef2f2;
+  border: 2rpx solid #fecaca;
+  border-radius: 20rpx;
+  padding: 28rpx 32rpx;
+  margin-bottom: 30rpx;
+}
+
+.stray-error-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #b91c1c;
+  margin-bottom: 12rpx;
+}
+
+.stray-error-text {
+  display: block;
+  font-size: 26rpx;
+  color: #7f1d1d;
+  line-height: 1.5;
+  margin-bottom: 12rpx;
+}
+
+.stray-error-hint {
+  display: block;
+  font-size: 24rpx;
+  color: #991b1b;
+  line-height: 1.5;
+  opacity: 0.9;
 }
 
 /* 无结果 */

@@ -21,8 +21,8 @@
 
     <!-- 功能菜单 -->
     <view class="menu-section" v-if="userStore.isLoggedIn">
-      <view class="menu-item" @click="goToMyDogs">
-        <text class="menu-icon">🐕</text>
+      <view class="menu-item" @click="goToMyPets">
+        <text class="menu-icon">🐾</text>
         <text class="menu-text">我的宠物</text>
         <text class="menu-arrow">›</text>
       </view>
@@ -116,12 +116,12 @@ const goToLogin = () => {
   uni.navigateTo({ url: '/pages/login/login' })
 }
 
-// 跳转我的宠物
-const goToMyDogs = () => {
+// 跳转我的宠物（犬/猫统一 Tab 页）
+const goToMyPets = () => {
   uni.switchTab({ url: '/pages/dog/list' })
 }
 
-// 跳转添加宠物
+// 跳转添加宠物（与注册页内「狗狗 / 猫猫」切换一致，不再弹出底部选择）
 const goToAddDog = () => {
   uni.navigateTo({ url: '/pages/dog/add' })
 }

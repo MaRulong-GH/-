@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     NOSE_WEIGHT_BLURRY: float = 0.3    # 鼻纹模糊 → 整体 70% + 鼻纹 30%
     # NOSE_WEIGHT_NONE = 0.0           # 无鼻纹 → 整体 100%（兜底，代码写死）
 
+    # ===== 猫只整体 Re-ID（与犬主模型路径解耦）=====
+    CAT_FINETUNED_MODEL_PATH: Optional[str] = r"D:/models/cat_convnext_arcface_kaggle/best_model.pth"
+    CAT_FEATURE_DIM: int = 512
+    # 猫侧 YOLO：COCO 15=cat；检测失败时用整图
+    CAT_USE_DETECTION: bool = True
+    CAT_YOLO_CLASS_ID: int = 15
+
     # ===== YOLOv8 检测配置 =====
     USE_DETECTION: bool = True
     YOLO_MODEL: str = "yolov8n.pt"
@@ -44,6 +51,10 @@ class Settings(BaseSettings):
     MILVUS_HOST: str = "192.168.24.130"
     MILVUS_PORT: int = 19530
     MILVUS_COLLECTION: str = "dog_features"
+    # 猫只独立集合（与犬只 Milvus 完全解耦；字段为 cat_id）
+    MILVUS_CAT_COLLECTION: str = "cat_features"
+    # 猫「nose」集合存的是主模型在 NOSE 裁剪下的向量，与 NOSE_MODEL_PATH（犬鼻纹）无关
+    MILVUS_CAT_NOSE_COLLECTION: str = "cat_nose_features"
 
     # 关键帧提取配置
     KEYFRAME_COUNT: int = 10

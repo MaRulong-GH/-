@@ -25,6 +25,14 @@ public class FileUrlServiceImpl implements FileUrlService {
             return "";
         }
 
+        // 已是 API 代理路径（例如搜索记录里存了 getFileUrl 的结果），直接返回，避免再次包一层 /files/proxy/ 导致 404
+        if (relativePath.startsWith("/files/proxy/")) {
+            return relativePath;
+        }
+        if (relativePath.startsWith("files/proxy/")) {
+            return "/" + relativePath;
+        }
+
         // 兼容历史数据：如果数据库里已经存了完整的 MinIO/HTTP URL，
         // 提取 objectName 部分，重新走代理路径，确保手机可达。
         if (relativePath.startsWith("http://") || relativePath.startsWith("https://")) {

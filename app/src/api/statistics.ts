@@ -3,6 +3,7 @@ import { get } from '../utils/request'
 export interface StatisticsOverview {
   totalUsers: number
   totalDogs: number
+  totalCats?: number
   totalRegistrations: number
   totalSearchRecords: number
   todaySearchRecords: number
