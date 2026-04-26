@@ -33,6 +33,20 @@
                     "pid" : "",
                     "parameters" : {}
                 }
+            },
+            "cat-detector" : {
+                "__plugin_info__" : {
+                    "name" : "cat-detector",
+                    "description" : "端侧猫只检测（与 dog-detector 独立）",
+                    "platforms" : "Android",
+                    "url" : "",
+                    "android_package_name" : "",
+                    "ios_bundle_id" : "",
+                    "isCloud" : false,
+                    "bought" : -1,
+                    "pid" : "",
+                    "parameters" : {}
+                }
             }
         },
         "distribute" : {

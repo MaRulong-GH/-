@@ -17,6 +17,14 @@ class VectorInsertRequest(BaseModel):
     collection_type: str = "body"   # "body" | "nose"
 
 
+class VectorInsertCatRequest(BaseModel):
+    """猫只向量插入（与犬只 insert 解耦，使用 cat_id 字段的独立 Milvus collection）"""
+    vectors: List[List[float]]
+    registration_ids: List[int]
+    cat_ids: List[int]
+    collection_type: str = "body"
+
+
 class VectorSearchRequest(BaseModel):
     query_vector: List[float]
     top_k: int = 10
@@ -52,6 +60,33 @@ async def insert_vectors(request: VectorInsertRequest):
     except Exception as e:
         logger.error(f"向量插入失败: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"向量插入失败: {str(e)}")
+
+
+@router.post("/cat/insert")
+async def insert_cat_vectors(request: VectorInsertCatRequest):
+    """插入猫只向量（独立 collection，字段 cat_id）"""
+    try:
+        if len(request.vectors) != len(request.registration_ids) or len(request.vectors) != len(request.cat_ids):
+            raise HTTPException(status_code=400, detail="向量、注册ID和猫只ID数量必须一致")
+
+        vector_service.insert_cat(
+            vectors=request.vectors,
+            registration_ids=request.registration_ids,
+            cat_ids=request.cat_ids,
+            collection_type=request.collection_type,
+        )
+
+        return {
+            "code": 200,
+            "message": "猫向量插入成功",
+            "data": {
+                "count": len(request.vectors),
+                "collection_type": request.collection_type,
+            },
+        }
+    except Exception as e:
+        logger.error(f"猫向量插入失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"猫向量插入失败: {str(e)}")
 
 
 @router.post("/search")

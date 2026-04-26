@@ -17,6 +17,7 @@ export interface SearchRecordItem {
 export interface StatisticsOverview {
   totalUsers: number
   totalDogs: number
+  totalCats?: number
   totalRegistrations: number
   totalSearchRecords: number
   todaySearchRecords: number

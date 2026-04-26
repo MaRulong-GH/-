@@ -31,6 +31,43 @@ public class AiServiceImpl implements AiService {
     }
 
     @Override
+    public List<Double> extractCatFeatures(MultipartFile file, String vectorType) {
+        try {
+            String url = aiServiceUrl + "/features/cat/extract";
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("file", file.getResource());
+            body.add("vector_type", vectorType != null ? vectorType : "FRONT");
+
+            HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    url, HttpMethod.POST, requestEntity, Map.class
+            );
+
+            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
+                Map<String, Object> responseBody = response.getBody();
+                Map<String, Object> data = (Map<String, Object>) responseBody.get("data");
+                if (data != null && data.containsKey("features")) {
+                    @SuppressWarnings("unchecked")
+                    List<Double> features = (List<Double>) data.get("features");
+                    if (features != null) {
+                        log.info("猫特征提取成功，维度: {}, vectorType: {}", data.get("dim"), vectorType);
+                        return features;
+                    }
+                }
+            }
+            throw new RuntimeException("猫特征提取失败");
+        } catch (Exception e) {
+            log.error("调用猫 AI 特征服务失败 (vectorType={})", vectorType, e);
+            throw new RuntimeException("猫特征提取失败: " + e.getMessage());
+        }
+    }
+
+    @Override
     public List<Double> extractFeatures(MultipartFile file, String vectorType) {
         try {
             String url = aiServiceUrl + "/features/extract";
@@ -68,6 +105,40 @@ public class AiServiceImpl implements AiService {
         } catch (Exception e) {
             log.error("调用AI服务失败 (vectorType={})", vectorType, e);
             throw new RuntimeException("特征提取失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public Map<String, Object> searchFusedCat(MultipartFile file, int topK) {
+        try {
+            String url = aiServiceUrl + "/features/cat/search-fused";
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("file", file.getResource());
+            body.add("top_k", String.valueOf(topK));
+
+            HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    url, HttpMethod.POST, requestEntity, Map.class
+            );
+
+            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
+                Map<String, Object> responseBody = response.getBody();
+                Map<String, Object> data = (Map<String, Object>) responseBody.get("data");
+                if (data != null) {
+                    log.info("[cat] 融合搜索成功, has_nose={}, count={}",
+                            data.get("has_nose"), data.get("count"));
+                    return data;
+                }
+            }
+            throw new RuntimeException("猫融合搜索失败");
+        } catch (Exception e) {
+            log.error("调用猫 AI 融合搜索失败", e);
+            throw new RuntimeException("猫融合搜索失败: " + e.getMessage());
         }
     }
 

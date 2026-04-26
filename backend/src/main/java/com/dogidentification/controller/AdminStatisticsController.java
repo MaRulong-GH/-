@@ -4,10 +4,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.dogidentification.common.Result;
 import com.dogidentification.dto.SearchRecordResponse;
 import com.dogidentification.dto.StatisticsOverviewResponse;
+import com.dogidentification.entity.Cat;
 import com.dogidentification.entity.Dog;
 import com.dogidentification.entity.Registration;
 import com.dogidentification.entity.SearchRecord;
 import com.dogidentification.entity.User;
+import com.dogidentification.mapper.CatMapper;
 import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.mapper.SearchRecordMapper;
@@ -34,6 +36,7 @@ public class AdminStatisticsController {
 
     private final UserMapper userMapper;
     private final DogMapper dogMapper;
+    private final CatMapper catMapper;
     private final RegistrationMapper registrationMapper;
     private final SearchRecordMapper searchRecordMapper;
     private final FileUrlService fileUrlService;
@@ -45,8 +48,9 @@ public class AdminStatisticsController {
 
         // 总用户数
         Long totalUsers = userMapper.selectCount(new LambdaQueryWrapper<User>());
-        // 总犬只数
+        // 总犬只数 / 猫只数
         Long totalDogs = dogMapper.selectCount(new LambdaQueryWrapper<Dog>());
+        Long totalCats = catMapper.selectCount(new LambdaQueryWrapper<Cat>());
         // 注册记录数
         Long totalRegistrations = registrationMapper.selectCount(new LambdaQueryWrapper<Registration>());
         // 搜索总次数
@@ -69,6 +73,7 @@ public class AdminStatisticsController {
 
         resp.setTotalUsers(totalUsers);
         resp.setTotalDogs(totalDogs);
+        resp.setTotalCats(totalCats);
         resp.setTotalRegistrations(totalRegistrations);
         resp.setTotalSearchRecords(totalSearchRecords);
         resp.setTodaySearchRecords(todaySearchRecords);

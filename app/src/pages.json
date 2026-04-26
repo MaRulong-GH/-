@@ -51,6 +51,7 @@
     {
       "path": "pages/dog/add",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "添加宠物",
         "navigationBarBackgroundColor": "#3B82F6",
         "navigationBarTextStyle": "white"
@@ -87,6 +88,56 @@
         "navigationBarBackgroundColor": "#000000",
         "navigationBarTextStyle": "white",
         "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/cat/camera",
+      "style": {
+        "navigationBarTitleText": "拍摄照片（猫）",
+        "navigationBarBackgroundColor": "#000000",
+        "navigationBarTextStyle": "white",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/cat/add",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "添加宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/cat/register",
+      "style": {
+        "navigationBarTitleText": "注册识别（猫）",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/cat/list",
+      "style": {
+        "navigationBarTitleText": "我的宠物",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/cat/edit",
+      "style": {
+        "navigationBarTitleText": "编辑猫咪",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/cat/detail",
+      "style": {
+        "navigationBarTitleText": "猫咪详情",
+        "navigationBarBackgroundColor": "#3B82F6",
+        "navigationBarTextStyle": "white"
       }
     },
     {

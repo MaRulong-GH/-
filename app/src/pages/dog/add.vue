@@ -1,6 +1,20 @@
 <template>
-  <view class="page" @click="onPageClick">
+  <view class="page-wrap">
+    <view class="custom-navbar" :style="{ paddingTop: statusBarPx + 'px' }">
+      <view class="navbar-inner">
+        <view class="nav-back" @click="goBack">
+          <text class="nav-back-icon">‹</text>
+        </view>
+        <text class="nav-title">添加宠物</text>
+      </view>
+    </view>
+    <view class="page" @click="onPageClick">
     <view class="form-card">
+      <view class="kind-tabs">
+        <view class="kind-tab active">狗狗</view>
+        <view class="kind-tab" @click="goAddCat">猫猫</view>
+      </view>
+
       <view class="input-group">
         <text class="input-label">宠物名称 <text class="required">*</text></text>
         <input
@@ -157,6 +171,7 @@
     <button class="btn-primary submit-btn" @click="handleSubmit">
       下一步：上传照片
     </button>
+    </view>
   </view>
 </template>
 
@@ -166,6 +181,15 @@ import { get } from '../../utils/request'
 import { searchDogBreeds, type DogBreed } from '../../api/dogBreed'
 
 const locating = ref(false)
+const statusBarPx = ref(0)
+
+const goBack = () => {
+  uni.navigateBack({
+    fail: () => {
+      uni.switchTab({ url: '/pages/user/profile' })
+    }
+  })
+}
 
 const form = reactive({
   name: '',
@@ -229,6 +253,11 @@ const onPageClick = () => {
 }
 
 onMounted(() => {
+  try {
+    statusBarPx.value = uni.getSystemInfoSync().statusBarHeight || 0
+  } catch {
+    statusBarPx.value = 0
+  }
   fetchBreeds('')
 })
 
@@ -303,6 +332,10 @@ const openMapPicker = () => {
   })
 }
 
+const goAddCat = () => {
+  uni.redirectTo({ url: '/pages/cat/add' })
+}
+
 // 下一步：跳转到注册页面，携带表单数据
 const handleSubmit = () => {
   if (!form.name.trim()) {
@@ -331,9 +364,50 @@ const handleSubmit = () => {
 </script>
 
 <style scoped>
-.page {
+.page-wrap {
   min-height: 100vh;
   background: #f5f5f5;
+}
+
+.custom-navbar {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  flex-shrink: 0;
+}
+
+.navbar-inner {
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0 24rpx;
+}
+
+.nav-back {
+  position: absolute;
+  left: 4rpx;
+  top: 0;
+  bottom: 0;
+  width: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-back-icon {
+  color: #ffffff;
+  font-size: 56rpx;
+  line-height: 1;
+  font-weight: 300;
+}
+
+.nav-title {
+  color: #ffffff;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.page {
   padding: 30rpx;
 }
 
@@ -342,6 +416,30 @@ const handleSubmit = () => {
   border-radius: 20rpx;
   padding: 30rpx;
   margin-bottom: 30rpx;
+}
+
+.kind-tabs {
+  display: flex;
+  background: #e5e7eb;
+  border-radius: 16rpx;
+  padding: 6rpx;
+  margin-bottom: 28rpx;
+}
+
+.kind-tab {
+  flex: 1;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #6b7280;
+  padding: 18rpx 0;
+  border-radius: 12rpx;
+}
+
+.kind-tab.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
 }
 
 .input-group {
