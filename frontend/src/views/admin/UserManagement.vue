@@ -1,125 +1,122 @@
 <template>
-  <div class="user-management">
-    <el-card>
+  <div class="user-management page-shell">
+    <div class="page-header">
+      <div>
+        <h3>用户管理</h3>
+        <p>支持按用户名、邮箱和状态筛选用户</p>
+      </div>
+      <el-button type="primary" @click="handleAdd">
+        <el-icon><Plus /></el-icon>
+        新增用户
+      </el-button>
+    </div>
+
+    <el-card class="page-card" shadow="never">
       <template #header>
         <div class="card-header">
-          <h3>用户管理</h3>
-          <el-button type="primary" @click="handleAdd">
-            <el-icon><Plus /></el-icon>
-            新增用户
-          </el-button>
+          <span>用户列表</span>
         </div>
       </template>
 
-      <!-- 搜索表单 -->
-      <el-form :inline="true" :model="queryParams" class="search-form">
-        <el-form-item label="用户名">
-          <el-input
-            v-model="queryParams.username"
-            placeholder="请输入用户名"
-            clearable
-            @clear="handleSearch"
-          />
-        </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input
-            v-model="queryParams.email"
-            placeholder="请输入邮箱"
-            clearable
-            @clear="handleSearch"
-          />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select
-            v-model="queryParams.status"
-            placeholder="请选择状态"
-            clearable
-            @clear="handleSearch"
-          >
-            <el-option label="全部" :value="undefined" />
-            <el-option label="正常" :value="1" />
-            <el-option label="禁用" :value="0" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+      <div class="card-body">
+        <!-- 搜索表单 -->
+        <el-form :inline="true" :model="queryParams" class="search-form">
+          <el-form-item label="用户名">
+            <el-input
+              v-model="queryParams.username"
+              placeholder="请输入用户名"
+              clearable
+              @clear="handleSearch"
+            />
+          </el-form-item>
+          <el-form-item label="邮箱">
+            <el-input
+              v-model="queryParams.email"
+              placeholder="请输入邮箱"
+              clearable
+              @clear="handleSearch"
+            />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select
+              v-model="queryParams.status"
+              placeholder="请选择状态"
+              clearable
+              @clear="handleSearch"
+            >
+              <el-option label="全部" :value="undefined" />
+              <el-option label="正常" :value="1" />
+              <el-option label="禁用" :value="0" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="handleSearch">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+          </el-form-item>
+        </el-form>
 
-      <!-- 用户表格 -->
-      <el-table :data="userList" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="username" label="用户名" width="150" />
-        <el-table-column prop="email" label="邮箱" width="200" />
-        <el-table-column prop="phone" label="手机号" width="150" />
-        <el-table-column prop="address" label="位置" min-width="180" show-overflow-tooltip>
-          <template #default="scope">
-            <span v-if="scope.row.address">{{ scope.row.address }}</span>
-            <span v-else style="color: #c0c4cc">未设置</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="roles" label="角色" width="150">
-          <template #default="scope">
-            <el-tag
-              v-for="role in scope.row.roles"
-              :key="role"
-              :type="role === 'ADMIN' ? 'danger' : 'primary'"
-              style="margin-right: 5px"
-            >
-              {{ role === 'ADMIN' ? '管理员' : '普通用户' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
-          <template #default="scope">
-            <el-tag :type="scope.row.status === 1 ? 'success' : 'danger'">
-              {{ scope.row.status === 1 ? '正常' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="180" />
-        <el-table-column label="操作" width="280" fixed="right">
-          <template #default="scope">
-            <el-button type="primary" size="small" @click="handleEdit(scope.row)">
-              编辑
-            </el-button>
-            <el-button
-              type="warning"
-              size="small"
-              @click="handleEditRoles(scope.row)"
-            >
-              角色
-            </el-button>
-            <el-button
-              :type="scope.row.status === 1 ? 'danger' : 'success'"
-              size="small"
-              @click="handleToggleStatus(scope.row)"
-            >
-              {{ scope.row.status === 1 ? '禁用' : '启用' }}
-            </el-button>
-            <el-button
-              type="danger"
-              size="small"
-              @click="handleDelete(scope.row)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+        <div class="table-wrap">
+          <!-- 用户表格 -->
+          <el-table :data="userList" v-loading="loading" stripe height="100%">
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="username" label="用户名" width="150" />
+            <el-table-column prop="email" label="邮箱" width="200" />
+            <el-table-column prop="phone" label="手机号" width="150" />
+            <el-table-column prop="address" label="位置" min-width="180" show-overflow-tooltip>
+              <template #default="scope">
+                <span v-if="scope.row.address">{{ scope.row.address }}</span>
+                <span v-else style="color: #c0c4cc">未设置</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="roles" label="角色" width="150">
+              <template #default="scope">
+                <el-tag
+                  v-for="role in scope.row.roles"
+                  :key="role"
+                  :type="role === 'ADMIN' ? 'danger' : 'primary'"
+                  style="margin-right: 5px"
+                >
+                  {{ role === 'ADMIN' ? '管理员' : '普通用户' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="status" label="状态" width="100">
+              <template #default="scope">
+                <el-tag :type="scope.row.status === 1 ? 'success' : 'danger'">
+                  {{ scope.row.status === 1 ? '正常' : '禁用' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="createdAt" label="创建时间" width="180" />
+            <el-table-column label="操作" width="280" fixed="right">
+              <template #default="scope">
+                <el-button type="primary" size="small" @click="handleEdit(scope.row)">编辑</el-button>
+                <el-button type="warning" size="small" @click="handleEditRoles(scope.row)">角色</el-button>
+                <el-button
+                  :type="scope.row.status === 1 ? 'danger' : 'success'"
+                  size="small"
+                  @click="handleToggleStatus(scope.row)"
+                >
+                  {{ scope.row.status === 1 ? '禁用' : '启用' }}
+                </el-button>
+                <el-button type="danger" size="small" @click="handleDelete(scope.row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
 
-      <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="pagination.current"
-          v-model:page-size="pagination.size"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="pagination.total"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
-        />
+        <!-- 分页 -->
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="pagination.current"
+            v-model:page-size="pagination.size"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="pagination.total"
+            layout="total, sizes, prev, pager, next, jumper"
+            @size-change="handleSizeChange"
+            @current-change="handlePageChange"
+          />
+        </div>
       </div>
     </el-card>
 
@@ -505,8 +502,45 @@ onMounted(() => {
 
 
 <style scoped>
-.user-management {
-  padding: 20px;
+.page-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-header {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.page-header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.page-header p {
+  margin: 6px 0 0;
+  color: #909399;
+  font-size: 13px;
+}
+
+.page-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-card :deep(.el-card__body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .card-header {
@@ -515,18 +549,30 @@ onMounted(() => {
   align-items: center;
 }
 
-.card-header h3 {
-  margin: 0;
+.card-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .search-form {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+  flex: 0 0 auto;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .pagination {
-  margin-top: 20px;
+  margin-top: 16px;
+  flex: 0 0 auto;
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 </style>
 

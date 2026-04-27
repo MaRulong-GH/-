@@ -22,7 +22,7 @@
         <el-table-column label="照片" width="120">
           <template #default="scope">
             <img
-              v-if="scope.row.imagePath"
+              v-if="buildImageUrl(scope.row.imagePath)"
               :src="buildImageUrl(scope.row.imagePath)"
               class="dog-thumb"
               alt=""
@@ -116,7 +116,8 @@ const handleDelete = async (dogId: number) => {
 
 const buildImageUrl = (path?: string) => {
   if (!path) return ''
-  return `${path}`
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) return path
+  return path.startsWith('/api/v1/') ? path : `/api/v1/${path.replace(/^\//, '')}`
 }
 
 const handlePageChange = (page: number) => {

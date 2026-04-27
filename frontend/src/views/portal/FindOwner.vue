@@ -96,8 +96,7 @@
                 <el-row :gutter="20">
                   <el-col :span="8" :xs="24">
                     <div class="dog-image-container">
-                      <div v-if="item.dogImagePath" class="dog-image-wrapper">
-                        <!-- 这里使用相对路径，后端需要提供静态文件访问接口 -->
+                      <div v-if="buildImageUrl(item.dogImagePath)" class="dog-image-wrapper">
                         <img
                           :src="buildImageUrl(item.dogImagePath)"
                           alt="狗狗照片"
@@ -238,14 +237,10 @@ const formatSimilarity = (sim: number | undefined) => {
   return `相似度 ${(sim * 100).toFixed(2)}%`
 }
 
-// 根据后端的静态资源映射规则构造图片 URL
-// 后端应用的 context-path 为 /api/v1，静态资源映射为 /uploads/**
-// 因此前端访问路径为 /api/v1/uploads/{filePath}
 const buildImageUrl = (path?: string) => {
   if (!path) return ''
-  const url = `${path}`
-  console.log('构建图片URL:', url, '原始路径:', path)
-  return url
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) return path
+  return path.startsWith('/api/v1/') ? path : `/api/v1/${path.replace(/^\//, '')}`
 }
 </script>
 

@@ -1,46 +1,46 @@
 <template>
-  <div class="user-home">
-    <el-container>
-      <el-header class="user-header">
-        <div class="header-content">
-          <h2>用户中心</h2>
-          <div class="header-actions">
-            <span>欢迎，{{ userStore.username }}</span>
-            <el-dropdown trigger="click" @command="handleUserCommand">
-              <span class="user-dropdown">
-                <el-icon><User /></el-icon>
-                <span>账户</span>
-                <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
-              </span>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="profile">我的信息</el-dropdown-item>
-                  <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
+  <div class="user-home page-shell">
+    <el-header class="user-header">
+      <div class="header-content">
+        <h2>用户中心</h2>
+        <div class="header-actions">
+          <span>欢迎，{{ userStore.username }}</span>
+          <el-dropdown trigger="click" @command="handleUserCommand">
+            <span class="user-dropdown">
+              <el-icon><User /></el-icon>
+              <span>账户</span>
+              <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">我的信息</el-dropdown-item>
+                <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
-      </el-header>
+      </div>
+    </el-header>
 
-      <el-main class="user-main">
-        <el-row :gutter="20">
+    <div class="user-body">
+      <div class="user-content">
+        <el-row :gutter="16" class="feature-grid">
           <el-col :span="8">
-            <el-card class="feature-card" @click="$router.push('/user/dog-registration')">
+            <el-card class="feature-card" shadow="never" @click="$router.push('/user/dog-registration')">
               <div class="card-icon">📸</div>
               <h3>注册犬只</h3>
               <p>上传您的爱犬照片，建立专属档案</p>
             </el-card>
           </el-col>
           <el-col :span="8">
-            <el-card class="feature-card" @click="$router.push('/user/search')">
+            <el-card class="feature-card" shadow="never" @click="$router.push('/user/search')">
               <div class="card-icon">🔍</div>
               <h3>搜索识别</h3>
               <p>通过图片快速检索已注册犬只</p>
             </el-card>
           </el-col>
           <el-col :span="8">
-            <el-card class="feature-card" @click="$router.push('/user/dogs')">
+            <el-card class="feature-card" shadow="never" @click="$router.push('/user/dogs')">
               <div class="card-icon">📋</div>
               <h3>我的犬只</h3>
               <p>查看和管理您已注册的犬只</p>
@@ -48,7 +48,7 @@
           </el-col>
         </el-row>
 
-        <el-card style="margin-top: 20px">
+        <el-card class="quick-card" shadow="never">
           <template #header>
             <h3>快速操作</h3>
           </template>
@@ -67,8 +67,8 @@
             </el-button>
           </el-space>
         </el-card>
-      </el-main>
-    </el-container>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -99,12 +99,16 @@ const handleUserCommand = (command: string) => {
 </script>
 
 <style scoped>
-.user-home {
-  min-height: 100vh;
+.page-shell {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background-color: #f5f7fa;
 }
 
 .user-header {
+  flex: 0 0 64px;
   background: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   padding: 0 20px;
@@ -136,17 +140,32 @@ const handleUserCommand = (command: string) => {
   font-size: 12px;
 }
 
-.user-main {
+.user-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
   padding: 20px;
+}
+
+.user-content {
   max-width: 1200px;
+  height: 100%;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+}
+
+.feature-grid {
+  flex: 0 0 auto;
 }
 
 .feature-card {
   text-align: center;
   cursor: pointer;
   transition: all 0.3s;
-  height: 200px;
+  height: 190px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -172,5 +191,12 @@ const handleUserCommand = (command: string) => {
   color: #909399;
   font-size: 14px;
 }
-</style>
 
+.quick-card {
+  flex: 0 0 auto;
+}
+
+.quick-card :deep(.el-card__header) h3 {
+  margin: 0;
+}
+</style>
