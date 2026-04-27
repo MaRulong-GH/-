@@ -2,7 +2,7 @@
   "name": "cat-detector",
   "id": "cat-detector",
   "version": "1.0.0",
-  "description": "端侧猫只检测（YOLO 等，与 dog-detector 独立）",
+  "description": "端侧猫咪检测插件",
   "_dp_type": "nativeplugin",
   "_dp_nativeplugin": {
     "android": {

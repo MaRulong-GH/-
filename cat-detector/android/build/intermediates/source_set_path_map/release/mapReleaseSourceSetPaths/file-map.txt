@@ -1,0 +1,7 @@
+com.dogdetector.android-pngs-0 D:\cy_work1\Identification\dog-detector\android\build\generated\res\pngs\release
+com.dogdetector.android-resValues-1 D:\cy_work1\Identification\dog-detector\android\build\generated\res\resValues\release
+com.dogdetector.android-mergeReleaseResources-2 D:\cy_work1\Identification\dog-detector\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+com.dogdetector.android-mergeReleaseResources-3 D:\cy_work1\Identification\dog-detector\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+com.dogdetector.android-release-4 D:\cy_work1\Identification\dog-detector\android\build\intermediates\merged_res\release\mergeReleaseResources
+com.dogdetector.android-main-5 D:\cy_work1\Identification\dog-detector\android\src\main\res
+com.dogdetector.android-release-6 D:\cy_work1\Identification\dog-detector\android\src\release\res
