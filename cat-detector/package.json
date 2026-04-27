@@ -1,0 +1,25 @@
+{
+  "name": "dog-detector",
+  "id": "dog-detector",
+  "version": "1.0.0",
+  "description": "端侧 YOLOv8n 宠物检测",
+  "_dp_type": "nativeplugin",
+  "_dp_nativeplugin": {
+    "android": {
+      "plugins": [
+        {
+          "type": "module",
+          "name": "dog-detector",
+          "class": "com.dogdetector.DogDetectorModule"
+        }
+      ],
+      "integrateType": "aar",
+      "minSdkVersion": "24",
+      "compileOptions": {
+        "sourceCompatibility": "1.8",
+        "targetCompatibility": "1.8"
+      },
+      "abis": ["armeabi-v7a", "arm64-v8a"]
+    }
+  }
+}

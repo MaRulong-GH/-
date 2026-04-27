@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.library' version '8.4.2'
+}
+
+android {
+    namespace 'com.dogdetector'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 24
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            consumerProguardFiles 'consumer-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    // 从 HBuilderX 安装目录拷贝：SDK/libs 下的 lib.5plus.base-release.aar、uniapp-v8-release.aar 等到本目录 libs/
+    compileOnly fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
+    implementation 'com.alibaba:fastjson:1.2.83'
+    // 编译期依赖；打成 dog-detector-release.aar 时不会自动并入 —— Uni-app 集成须另见 README_PACKAGING.md
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.3'
+}
