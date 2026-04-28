@@ -125,7 +125,7 @@
               />
               <view v-else class="dog-photo-placeholder-full">{{ resultPetEmoji }}</view>
               <view class="similarity-tag">
-                {{ (dog.similarity * 100).toFixed(0) }}%
+                {{ formatSimilarity(dog.similarity) }}
               </view>
               <view class="photo-count-tag" v-if="getDogImages(dog).length > 1">
                 {{ getDogImages(dog).length }}张注册照
@@ -444,8 +444,8 @@ const getDogImages = (dog: DogItem): string[] => {
 }
 
 const formatSimilarity = (val?: number) => {
-  if (val == null) return '0%'
-  return (val * 100).toFixed(0) + '%'
+  if (val == null || Number.isNaN(Number(val))) return '0.00%'
+  return (Number(val) * 100).toFixed(2) + '%'
 }
 
 const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
