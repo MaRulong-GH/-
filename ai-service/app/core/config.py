@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # ===== 鼻纹模型配置 =====
     NOSE_MODEL_ENABLED: bool = True
-    NOSE_MODEL_PATH: Optional[str] = r"D:/models/train/checkpoint_epoch_5.pth"
+    NOSE_MODEL_PATH: Optional[str] = r"D:/models/train/best_model.pth"
     NOSE_FEATURE_DIM: int = 512
     NOSE_MILVUS_COLLECTION: str = "dog_nose_features"
     # 鼻纹质量评估阈值
