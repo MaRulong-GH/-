@@ -49,10 +49,11 @@
                   <div class="carousel-images">
                     <div class="carousel-img-box">
                       <img
-                        v-if="record.searchImagePath"
-                        :src="record.searchImagePath"
+                        v-if="getImageUrl(record.searchImagePath)"
+                        :src="getImageUrl(record.searchImagePath)"
                         alt="搜索图片"
                         class="carousel-img"
+                        @error="handleImgError"
                       />
                       <div v-else class="carousel-img-empty">搜索图片</div>
                       <span class="img-label">上传照片</span>
@@ -60,10 +61,11 @@
                     <div class="carousel-arrow">→</div>
                     <div class="carousel-img-box">
                       <img
-                        v-if="record.matchedDogImage"
-                        :src="record.matchedDogImage"
+                        v-if="getImageUrl(record.matchedDogImage)"
+                        :src="getImageUrl(record.matchedDogImage)"
                         alt="匹配犬只"
                         class="carousel-img"
+                        @error="handleImgError"
                       />
                       <div v-else class="carousel-img-empty">未匹配</div>
                       <span class="img-label">匹配结果</span>
@@ -188,9 +190,22 @@ import { getLatestSearchRecords, type SearchRecordItem } from '@/api/search'
 const router = useRouter()
 const activeMenu = ref('home')
 const searchRecords = ref<SearchRecordItem[]>([])
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
 const handleMenuSelect = (key: string) => {
   activeMenu.value = key
+}
+
+const getImageUrl = (path?: string) => {
+  if (!path) return ''
+  if (/^https?:\/\//i.test(path) || path.startsWith('data:') || path.startsWith('blob:')) return path
+  if (path.startsWith('/api/')) return path
+  return path.startsWith('/') ? `${apiBaseUrl}${path}` : `${apiBaseUrl}/${path}`
+}
+
+const handleImgError = (event: Event) => {
+  const img = event.target as HTMLImageElement
+  img.style.display = 'none'
 }
 
 const fetchLatestRecords = async () => {

@@ -3,10 +3,12 @@ package com.dogidentification.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.dogidentification.common.Result;
 import com.dogidentification.dto.StatisticsOverviewResponse;
+import com.dogidentification.entity.Cat;
 import com.dogidentification.entity.Dog;
 import com.dogidentification.entity.Registration;
 import com.dogidentification.entity.SearchRecord;
 import com.dogidentification.entity.User;
+import com.dogidentification.mapper.CatMapper;
 import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.mapper.SearchRecordMapper;
@@ -30,16 +32,18 @@ public class StatisticsController {
 
     private final UserMapper userMapper;
     private final DogMapper dogMapper;
+    private final CatMapper catMapper;
     private final RegistrationMapper registrationMapper;
     private final SearchRecordMapper searchRecordMapper;
 
-    @Operation(summary = "获取公共数据概览", description = "总用户数、注册犬只、累计搜索次数、成功匹配次数等")
+    @Operation(summary = "获取公共数据概览", description = "总用户数、注册犬/猫数量、累计搜索次数、成功匹配次数等")
     @GetMapping("/overview")
     public Result<StatisticsOverviewResponse> getPublicOverview() {
         StatisticsOverviewResponse resp = new StatisticsOverviewResponse();
 
         Long totalUsers = userMapper.selectCount(new LambdaQueryWrapper<User>());
         Long totalDogs = dogMapper.selectCount(new LambdaQueryWrapper<Dog>());
+        Long totalCats = catMapper.selectCount(new LambdaQueryWrapper<Cat>());
         Long totalRegistrations = registrationMapper.selectCount(new LambdaQueryWrapper<Registration>());
         Long totalSearchRecords = searchRecordMapper.selectCount(new LambdaQueryWrapper<SearchRecord>());
 
@@ -58,6 +62,7 @@ public class StatisticsController {
 
         resp.setTotalUsers(totalUsers);
         resp.setTotalDogs(totalDogs);
+        resp.setTotalCats(totalCats);
         resp.setTotalRegistrations(totalRegistrations);
         resp.setTotalSearchRecords(totalSearchRecords);
         resp.setTodaySearchRecords(todaySearchRecords);

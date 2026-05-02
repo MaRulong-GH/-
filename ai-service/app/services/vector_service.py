@@ -12,6 +12,30 @@ from typing import List, Optional, Dict
 logger = logging.getLogger(__name__)
 
 
+def _cat_hits_preview(hits: List[Dict], label: str, top: int = 5) -> str:
+    """融合前 Milvus 检索摘要（仅 cat_id 与相似度，避免刷屏）"""
+    if not hits:
+        return f"{label}: 0条"
+    parts = [f"{h.get('cat_id')}:{float(h.get('similarity', 0)):.4f}" for h in hits[:top]]
+    suffix = f" …共{len(hits)}条" if len(hits) > top else f" 共{len(hits)}条"
+    return f"{label}: " + ",".join(parts) + suffix
+
+
+def _cat_fused_preview(rows: List[Dict], top: int = 5) -> str:
+    """融合后结果摘要：融合相似度 + 分路相似度 + 实际权重"""
+    if not rows:
+        return "融合后: 0条"
+    chunks = []
+    for h in rows[:top]:
+        chunks.append(
+            f"cat={h.get('cat_id')} sim={float(h.get('similarity', 0)):.4f} "
+            f"(body={float(h.get('body_similarity', 0)):.4f},nose={float(h.get('nose_similarity', 0)):.4f},"
+            f"w_n={float(h.get('actual_nose_weight', 0)):.2f}/w_b={float(h.get('actual_body_weight', 0)):.2f})"
+        )
+    suffix = f" …共{len(rows)}条" if len(rows) > top else f" 共{len(rows)}条"
+    return "融合后 top: " + " | ".join(chunks) + suffix
+
+
 class VectorService:
     """向量数据库服务（支持主集合 + 鼻纹集合）"""
 
@@ -20,10 +44,19 @@ class VectorService:
         self.nose_collection = None     # 鼻纹集合
         self._collection_name = None
         self._nose_collection_name = None
+        # 猫只独立集合（schema 使用 cat_id）
+        self.cat_collection = None
+        self.cat_nose_collection = None
+        self._cat_collection_name = None
+        self._cat_nose_collection_name = None
         self._connect()
         self._init_collection()
         if settings.NOSE_MODEL_ENABLED:
             self._init_nose_collection()
+        try:
+            self._init_cat_collections()
+        except Exception as e:
+            logger.warning(f"猫 Milvus 集合初始化跳过或失败（猫注册将降级）: {e}")
 
     def _connect(self):
         """连接 Milvus"""
@@ -133,6 +166,84 @@ class VectorService:
             "params": {"nlist": 1024}
         }
         collection.create_index(field_name="vector", index_params=index_params)
+
+    # ==================== 猫只集合（与犬只解耦） ====================
+
+    def _create_cat_vector_collection(self, name: str, dim: int):
+        fields = [
+            FieldSchema(name="id", dtype=DataType.INT64, is_primary=True, auto_id=True),
+            FieldSchema(name="vector", dtype=DataType.FLOAT_VECTOR, dim=dim),
+            FieldSchema(name="registration_id", dtype=DataType.INT64),
+            FieldSchema(name="cat_id", dtype=DataType.INT64),
+        ]
+        schema = CollectionSchema(fields=fields, description=f"猫只特征向量 ({name})")
+        collection = Collection(name=name, schema=schema)
+        index_params = {
+            "metric_type": "L2",
+            "index_type": "IVF_FLAT",
+            "params": {"nlist": 1024},
+        }
+        collection.create_index(field_name="vector", index_params=index_params)
+
+    def _init_cat_collections(self):
+        body_name = getattr(settings, "MILVUS_CAT_COLLECTION", "cat_features")
+        dim = settings.FEATURE_DIM
+        if utility.has_collection(body_name):
+            existing_dim = self._get_collection_dim(body_name)
+            if existing_dim != dim:
+                raise ValueError(f"猫主集合 '{body_name}' 维度 {existing_dim} != 期望 {dim}")
+            self.cat_collection = Collection(body_name)
+            self._cat_collection_name = body_name
+        else:
+            self._create_cat_vector_collection(body_name, dim)
+            self.cat_collection = Collection(body_name)
+            self._cat_collection_name = body_name
+        logger.info(f"猫主集合就绪: '{self._cat_collection_name}', 维度: {dim}")
+
+        # 猫无独立鼻纹小模型；以下 nose 集合存主模型在「面部裁剪」下的向量，开关复用 NOSE_MODEL_ENABLED 仅为部署兼容
+        if settings.NOSE_MODEL_ENABLED:
+            nose_name = getattr(settings, "MILVUS_CAT_NOSE_COLLECTION", "cat_nose_features")
+            ndim = settings.NOSE_FEATURE_DIM
+            if utility.has_collection(nose_name):
+                ed = self._get_collection_dim(nose_name)
+                if ed != ndim:
+                    raise ValueError(f"猫鼻纹集合 '{nose_name}' 维度 {ed} != 期望 {ndim}")
+                self.cat_nose_collection = Collection(nose_name)
+                self._cat_nose_collection_name = nose_name
+            else:
+                self._create_cat_vector_collection(nose_name, ndim)
+                self.cat_nose_collection = Collection(nose_name)
+                self._cat_nose_collection_name = nose_name
+            logger.info(f"猫鼻纹集合就绪: '{self._cat_nose_collection_name}', 维度: {ndim}")
+
+    def _get_cat_collection(self, collection_type: str) -> Collection:
+        if collection_type == "nose":
+            if self.cat_nose_collection is None:
+                raise RuntimeError("猫鼻纹集合未初始化")
+            return self.cat_nose_collection
+        if self.cat_collection is None:
+            raise RuntimeError("猫主向量集合未初始化")
+        return self.cat_collection
+
+    def insert_cat(
+        self,
+        vectors: List[List[float]],
+        registration_ids: List[int],
+        cat_ids: List[int],
+        collection_type: str = "body",
+    ):
+        """插入猫只向量（独立 collection，字段 cat_id）"""
+        col = self._get_cat_collection(collection_type)
+        expected_dim = settings.NOSE_FEATURE_DIM if collection_type == "nose" else settings.FEATURE_DIM
+        if vectors and len(vectors[0]) != expected_dim:
+            raise ValueError(
+                f"猫向量维度错误: 收到 {len(vectors[0])} 维，期望 {expected_dim} 维 ({collection_type})"
+            )
+        entities = [vectors, registration_ids, cat_ids]
+        col.insert(entities)
+        col.flush()
+        cname = self._cat_nose_collection_name if collection_type == "nose" else self._cat_collection_name
+        logger.info(f"成功插入 {len(vectors)} 条猫向量到 '{cname}'")
 
     # ==================== 插入 ====================
 
@@ -358,6 +469,190 @@ class VectorService:
 
         fused_results.sort(key=lambda x: x["similarity"], reverse=True)
         fused_results = fused_results[:top_k]
+
+        return {
+            "results": fused_results,
+            "has_nose": True,
+            "nose_quality": nose_quality,
+            "nose_weight": cfg_nose_w,
+            "body_weight": 1.0 - cfg_nose_w,
+        }
+
+    # ==================== 猫只向量搜索（独立 collection，字段 cat_id）====================
+
+    def search_cat(
+        self,
+        query_vector: List[float],
+        top_k: int = 10,
+        collection_type: str = "body",
+    ) -> List[Dict]:
+        """在猫 Milvus 集合中检索（body / nose）"""
+        col = self._get_cat_collection(collection_type)
+        expected_dim = settings.NOSE_FEATURE_DIM if collection_type == "nose" else settings.FEATURE_DIM
+
+        if len(query_vector) != expected_dim:
+            raise ValueError(
+                f"猫查询向量维度错误: 收到 {len(query_vector)} 维，期望 {expected_dim} 维 ({collection_type})"
+            )
+
+        try:
+            col.load()
+            search_params = {"metric_type": "L2", "params": {"nprobe": 10}}
+            results = col.search(
+                data=[query_vector],
+                anns_field="vector",
+                param=search_params,
+                limit=top_k,
+                output_fields=["registration_id", "cat_id"],
+            )
+
+            search_results = []
+            for hits in results:
+                for hit in hits:
+                    cosine_sim = max(0.0, 1.0 - (hit.distance ** 2) / 2.0) if hit.distance < 2.0 else 0.0
+                    search_results.append({
+                        "id": hit.id,
+                        "distance": hit.distance,
+                        "similarity": cosine_sim,
+                        "registration_id": hit.entity.get("registration_id"),
+                        "cat_id": hit.entity.get("cat_id"),
+                    })
+            return search_results
+        except Exception as e:
+            logger.error(f"猫向量搜索失败 ({collection_type}): {str(e)}")
+            raise
+
+    def search_fused_cat(
+        self,
+        body_vector: List[float],
+        nose_vector: Optional[List[float]] = None,
+        nose_quality: str = "none",
+        top_k: int = 10,
+    ) -> Dict:
+        """猫只融合检索（逻辑与犬 search_fused 对称，使用 cat_id 与猫 Milvus 集合）"""
+        if nose_quality == "clear":
+            cfg_nose_w = settings.NOSE_WEIGHT_CLEAR
+        elif nose_quality == "blurry":
+            cfg_nose_w = settings.NOSE_WEIGHT_BLURRY
+        else:
+            cfg_nose_w = 0.0
+
+        logger.info(
+            f"[cat] 融合搜索: nose_quality={nose_quality}, "
+            f"分路权重 nose集合={cfg_nose_w:.0%} body集合={1.0 - cfg_nose_w:.0%} "
+            f"(同一猫主模型，仅 Milvus 分集合；配置项 NOSE_WEIGHT_CLEAR/BLURRY)"
+        )
+
+        body_results = self.search_cat(body_vector, top_k=top_k, collection_type="body")
+        logger.info(f"[cat] 融合前 {_cat_hits_preview(body_results, 'body集合')}")
+
+        nose_results = []
+        has_nose_search = False
+        if cfg_nose_w > 0 and nose_vector is not None and self.cat_nose_collection is not None:
+            try:
+                nose_results = self.search_cat(nose_vector, top_k=top_k, collection_type="nose")
+                has_nose_search = len(nose_results) > 0
+                logger.info(f"[cat] 融合前 {_cat_hits_preview(nose_results, 'nose集合')}")
+            except Exception as e:
+                logger.warning(f"[cat] nose 集合检索失败，降级为仅 body 集合: {e}")
+
+        if not has_nose_search:
+            out = []
+            for r in body_results:
+                out.append({
+                    "cat_id": r["cat_id"],
+                    "registration_id": r["registration_id"],
+                    "similarity": r["similarity"],
+                    "distance": r["distance"],
+                    "nose_similarity": 0.0,
+                    "body_similarity": r["similarity"],
+                    "actual_nose_weight": 0.0,
+                    "actual_body_weight": 1.0,
+                })
+            logger.info(f"[cat] 未走 nose 分路或未命中，输出等同 body 排序；{_cat_fused_preview(out[:top_k])}")
+            return {
+                "results": out[:top_k],
+                "has_nose": False,
+                "nose_quality": nose_quality,
+                "nose_weight": 0.0,
+                "body_weight": 1.0,
+            }
+
+        cat_scores: Dict[int, Dict] = {}
+        BODY_MATCH_MIN = 0.1
+        NOSE_MATCH_MIN = 0.3
+
+        for r in body_results:
+            if r["similarity"] < BODY_MATCH_MIN:
+                continue
+            cid = r["cat_id"]
+            if cid not in cat_scores:
+                cat_scores[cid] = {
+                    "cat_id": cid,
+                    "registration_id": r["registration_id"],
+                    "body_similarity": r["similarity"],
+                    "nose_similarity": 0.0,
+                    "body_distance": r["distance"],
+                    "has_body": True,
+                    "has_nose": False,
+                }
+            elif r["similarity"] > cat_scores[cid]["body_similarity"]:
+                cat_scores[cid]["body_similarity"] = r["similarity"]
+                cat_scores[cid]["registration_id"] = r["registration_id"]
+                cat_scores[cid]["body_distance"] = r["distance"]
+
+        for r in nose_results:
+            cid = r["cat_id"]
+            if r["similarity"] < NOSE_MATCH_MIN:
+                continue
+            if cid not in cat_scores:
+                cat_scores[cid] = {
+                    "cat_id": cid,
+                    "registration_id": r["registration_id"],
+                    "body_similarity": 0.0,
+                    "nose_similarity": r["similarity"],
+                    "body_distance": r["distance"],
+                    "has_body": False,
+                    "has_nose": True,
+                }
+            else:
+                cat_scores[cid]["has_nose"] = True
+                if r["similarity"] > cat_scores[cid]["nose_similarity"]:
+                    cat_scores[cid]["nose_similarity"] = r["similarity"]
+
+        fused_results = []
+        for cid, scores in cat_scores.items():
+            has_body = scores["has_body"]
+            has_nose = scores["has_nose"]
+
+            if has_body and has_nose:
+                nw = cfg_nose_w
+                bw = 1.0 - nw
+                fused_sim = scores["nose_similarity"] * nw + scores["body_similarity"] * bw
+            elif has_body and not has_nose:
+                fused_sim = scores["body_similarity"]
+                nw, bw = 0.0, 1.0
+            elif has_nose and not has_body:
+                fused_sim = scores["nose_similarity"]
+                nw, bw = 1.0, 0.0
+            else:
+                continue
+
+            fused_results.append({
+                "cat_id": scores["cat_id"],
+                "registration_id": scores["registration_id"],
+                "similarity": fused_sim,
+                "distance": scores["body_distance"],
+                "nose_similarity": scores["nose_similarity"],
+                "body_similarity": scores["body_similarity"],
+                "actual_nose_weight": nw,
+                "actual_body_weight": bw,
+            })
+
+        fused_results.sort(key=lambda x: x["similarity"], reverse=True)
+        fused_results = fused_results[:top_k]
+
+        logger.info(f"[cat] {_cat_fused_preview(fused_results)}")
 
         return {
             "results": fused_results,

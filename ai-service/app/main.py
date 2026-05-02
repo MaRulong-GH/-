@@ -21,7 +21,8 @@ async def startup_event():
     logger.info("=" * 50)
     logger.info("AI服务启动中...")
     logger.info(f"主模型: {settings.FINETUNED_MODEL_PATH}, 维度: {settings.FEATURE_DIM}")
-    logger.info(f"鼻纹模型: {'启用' if settings.NOSE_MODEL_ENABLED else '禁用'}")
+    logger.info(f"猫主模型: {settings.CAT_FINETUNED_MODEL_PATH}, 维度: {settings.CAT_FEATURE_DIM}")
+    logger.info(f"犬鼻纹模型(NOSE_MODEL): {'启用' if settings.NOSE_MODEL_ENABLED else '禁用'}（仅犬 /extract 与融合犬分支；猫仅一套主模型）")
     if settings.NOSE_MODEL_ENABLED:
         logger.info(f"  路径: {settings.NOSE_MODEL_PATH}, 维度: {settings.NOSE_FEATURE_DIM}")
         logger.info(f"  权重策略: 清晰→鼻纹{settings.NOSE_WEIGHT_CLEAR:.0%}+整体{1-settings.NOSE_WEIGHT_CLEAR:.0%}  "

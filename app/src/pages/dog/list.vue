@@ -1,114 +1,230 @@
 <template>
   <view class="page">
-    <!-- 头部 -->
     <view class="header">
       <text class="header-title">我的宠物</text>
       <button class="add-btn" @click="goToAdd">+ 添加</button>
     </view>
 
-    <!-- 宠物列表 -->
-    <view class="dog-list" v-if="dogs.length > 0">
-      <view 
-        class="dog-card" 
-        v-for="dog in dogs" 
-        :key="dog.id"
-        @click="viewDetail(dog)"
+    <view class="kind-tabs">
+      <view
+        class="kind-tab"
+        :class="{ active: petKind === 'dog' }"
+        @click="setPetKind('dog')"
       >
-        <!-- 顶部图片区域：多张轮播 / 单张直接展示 -->
-        <view class="card-images">
-          <swiper
-            v-if="getDogImages(dog).length > 1"
-            class="dog-swiper"
-            :indicator-dots="true"
-            :autoplay="false"
-            indicator-color="rgba(255,255,255,0.4)"
-            indicator-active-color="#ffffff"
-            @click.stop
-          >
-            <swiper-item v-for="(img, idx) in getDogImages(dog)" :key="idx">
-              <image
-                :src="getImageUrl(img)"
-                mode="aspectFill"
-                class="dog-photo-full"
-              />
-            </swiper-item>
-          </swiper>
-          <image
-            v-else-if="getDogImages(dog).length === 1"
-            :src="getImageUrl(getDogImages(dog)[0])"
-            mode="aspectFill"
-            class="dog-photo-full"
-          />
-          <view v-else class="dog-photo-placeholder-full">🐕</view>
-          <view class="photo-count-tag" v-if="getDogImages(dog).length > 1">
-            {{ getDogImages(dog).length }}张注册照
+        狗狗
+      </view>
+      <view
+        class="kind-tab"
+        :class="{ active: petKind === 'cat' }"
+        @click="setPetKind('cat')"
+      >
+        猫猫
+      </view>
+    </view>
+
+    <!-- 犬列表 -->
+    <template v-if="petKind === 'dog'">
+      <view class="dog-list" v-if="dogs.length > 0">
+        <view
+          class="dog-card"
+          v-for="dog in dogs"
+          :key="dog.id"
+          @click="viewDogDetail(dog)"
+        >
+          <view class="card-images">
+            <swiper
+              v-if="getDogImages(dog).length > 1"
+              :key="'dog-swiper-' + dog.id + '-' + getDogImages(dog).length"
+              class="dog-swiper"
+              :indicator-dots="true"
+              :autoplay="false"
+              :duration="300"
+              indicator-color="rgba(255,255,255,0.4)"
+              indicator-active-color="#ffffff"
+              @click.stop
+            >
+              <swiper-item v-for="(img, idx) in getDogImages(dog)" :key="img + '-' + idx">
+                <image
+                  :src="getImageUrl(img)"
+                  mode="aspectFill"
+                  class="dog-photo-full"
+                />
+              </swiper-item>
+            </swiper>
+            <image
+              v-else-if="getDogImages(dog).length === 1"
+              :src="getImageUrl(getDogImages(dog)[0])"
+              mode="aspectFill"
+              class="dog-photo-full"
+            />
+            <view v-else class="dog-photo-placeholder-full">🐕</view>
+            <view class="photo-count-tag" v-if="getDogImages(dog).length > 1">
+              {{ getDogImages(dog).length }}张注册照
+            </view>
           </view>
-        </view>
-        
-        <!-- 底部信息 -->
-        <view class="card-content">
-          <view class="info-section">
-            <view class="section-title">犬只信息</view>
-            <view class="info-grid">
-              <view class="info-item">
-                <text class="info-label">犬只ID</text>
-                <text class="info-value">{{ dog.id }}</text>
-              </view>
-              <view class="info-item">
-                <text class="info-label">犬只名称</text>
-                <text class="info-value primary">{{ dog.name }}</text>
-              </view>
-              <view class="info-item">
-                <text class="info-label">品种</text>
-                <text class="info-value">{{ dog.breed || '未知' }}</text>
-              </view>
-              <view class="info-item">
-                <text class="info-label">毛色</text>
-                <text class="info-value">{{ dog.color || '未知' }}</text>
-              </view>
-              <view class="info-item">
-                <text class="info-label">性别</text>
-                <text class="info-value">{{ genderText(dog.gender) }}</text>
-              </view>
-              <view class="info-item">
-                <text class="info-label">状态</text>
-                <text class="info-value status" :class="'status-' + (dog.status || 'ACTIVE')">
-                  {{ statusText(dog.status) }}
-                </text>
+
+          <view class="card-content">
+            <view class="info-section">
+              <view class="section-title">犬只信息</view>
+              <view class="info-grid">
+                <view class="info-item">
+                  <text class="info-label">犬只ID</text>
+                  <text class="info-value">{{ dog.id }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">犬只名称</text>
+                  <text class="info-value primary">{{ dog.name }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">品种</text>
+                  <text class="info-value">{{ dog.breed || '未知' }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">毛色</text>
+                  <text class="info-value">{{ dog.color || '未知' }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">性别</text>
+                  <text class="info-value">{{ genderText(dog.gender) }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">状态</text>
+                  <text class="info-value status" :class="'status-' + (dog.status || 'ACTIVE')">
+                    {{ statusText(dog.status) }}
+                  </text>
+                </view>
               </view>
             </view>
           </view>
+
+          <view class="card-arrow">›</view>
         </view>
-        
-        <!-- 右下角箭头 -->
-        <view class="card-arrow">›</view>
       </view>
-    </view>
 
-    <!-- 空状态 -->
-    <view class="empty-state" v-else-if="!loading">
-      <view class="empty-icon">🐶</view>
-      <text class="empty-text">还没有添加宠物</text>
-      <button class="btn-primary empty-btn" @click="goToAdd">添加我的宠物</button>
-    </view>
+      <view class="empty-state" v-else-if="!dogLoading">
+        <view class="empty-icon">🐶</view>
+        <text class="empty-text">还没有添加宠物犬</text>
+        <button class="btn-primary empty-btn" @click="goToAdd">添加我的宠物</button>
+      </view>
 
-    <!-- 加载中 -->
-    <view class="loading-state" v-if="loading && !dogs.length">
-      <text class="loading-text">加载中...</text>
-    </view>
+      <view class="loading-state" v-if="dogLoading && !dogs.length">
+        <text class="loading-text">加载中...</text>
+      </view>
 
-    <!-- 分页：加载更多 / 没有更多 -->
-    <view class="pagination-footer" v-if="dogs.length > 0">
-      <view v-if="loadingMore" class="load-more">
-        <text class="load-more-text">加载中...</text>
+      <view class="pagination-footer" v-if="dogs.length > 0">
+        <view v-if="dogLoadingMore" class="load-more">
+          <text class="load-more-text">加载中...</text>
+        </view>
+        <view v-else-if="dogHasMore" class="load-more load-more-btn" @click="loadMoreDogs">
+          <text class="load-more-text">加载更多</text>
+        </view>
+        <view v-else-if="dogTotal > 0" class="load-more no-more">
+          <text class="load-more-text">共 {{ dogTotal }} 只，没有更多了</text>
+        </view>
       </view>
-      <view v-else-if="hasMore" class="load-more load-more-btn" @click="loadMore">
-        <text class="load-more-text">加载更多</text>
+    </template>
+
+    <!-- 猫列表 -->
+    <template v-else>
+      <view class="dog-list" v-if="cats.length > 0">
+        <view
+          class="dog-card"
+          v-for="cat in cats"
+          :key="cat.id"
+          @click="viewCatDetail(cat)"
+        >
+          <view class="card-images">
+            <swiper
+              v-if="getCatImages(cat).length > 1"
+              :key="'cat-swiper-' + cat.id + '-' + getCatImages(cat).length"
+              class="dog-swiper"
+              :indicator-dots="true"
+              :autoplay="false"
+              :duration="300"
+              indicator-color="rgba(255,255,255,0.4)"
+              indicator-active-color="#ffffff"
+              @click.stop
+            >
+              <swiper-item v-for="(img, idx) in getCatImages(cat)" :key="img + '-' + idx">
+                <image
+                  :src="getImageUrl(img)"
+                  mode="aspectFill"
+                  class="dog-photo-full"
+                />
+              </swiper-item>
+            </swiper>
+            <image
+              v-else-if="getCatImages(cat).length === 1"
+              :src="getImageUrl(getCatImages(cat)[0])"
+              mode="aspectFill"
+              class="dog-photo-full"
+            />
+            <view v-else class="dog-photo-placeholder-full">🐱</view>
+            <view class="photo-count-tag" v-if="getCatImages(cat).length > 1">
+              {{ getCatImages(cat).length }}张注册照
+            </view>
+          </view>
+
+          <view class="card-content">
+            <view class="info-section">
+              <view class="section-title">猫咪信息</view>
+              <view class="info-grid">
+                <view class="info-item">
+                  <text class="info-label">猫咪ID</text>
+                  <text class="info-value">{{ cat.id }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">猫咪名称</text>
+                  <text class="info-value primary">{{ cat.name }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">品种</text>
+                  <text class="info-value">{{ cat.breed || '未知' }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">毛色</text>
+                  <text class="info-value">{{ cat.color || '未知' }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">性别</text>
+                  <text class="info-value">{{ genderText(cat.gender) }}</text>
+                </view>
+                <view class="info-item">
+                  <text class="info-label">状态</text>
+                  <text class="info-value status" :class="'status-' + (cat.status || 'ACTIVE')">
+                    {{ statusText(cat.status) }}
+                  </text>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <view class="card-arrow">›</view>
+        </view>
       </view>
-      <view v-else-if="total > 0" class="load-more no-more">
-        <text class="load-more-text">共 {{ total }} 只，没有更多了</text>
+
+      <view class="empty-state" v-else-if="!catLoading">
+        <view class="empty-icon">🐱</view>
+        <text class="empty-text">还没有添加猫咪</text>
+        <button class="btn-primary empty-btn" @click="goToAdd">添加我的猫咪</button>
       </view>
-    </view>
+
+      <view class="loading-state" v-if="catLoading && !cats.length">
+        <text class="loading-text">加载中...</text>
+      </view>
+
+      <view class="pagination-footer" v-if="cats.length > 0">
+        <view v-if="catLoadingMore" class="load-more">
+          <text class="load-more-text">加载中...</text>
+        </view>
+        <view v-else-if="catHasMore" class="load-more load-more-btn" @click="loadMoreCats">
+          <text class="load-more-text">加载更多</text>
+        </view>
+        <view v-else-if="catTotal > 0" class="load-more no-more">
+          <text class="load-more-text">共 {{ catTotal }} 只，没有更多了</text>
+        </view>
+      </view>
+    </template>
   </view>
 </template>
 
@@ -116,10 +232,15 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import { getMyDogs } from '../../api/dog'
+import { getMyCats } from '../../api/cat'
 import { getImageUrl } from '../../utils/request'
 import { useUserStore } from '../../stores/user'
 
+const STORAGE_PET_LIST_KIND = 'pet_list_default_kind'
+
 const userStore = useUserStore()
+type PetKind = 'dog' | 'cat'
+const petKind = ref<PetKind>('dog')
 
 interface Dog {
   id: number
@@ -132,15 +253,33 @@ interface Dog {
   imagePaths?: string[]
 }
 
-const PAGE_SIZE = 10
-const dogs = ref<Dog[]>([])
-const loading = ref(false)
-const loadingMore = ref(false)
-const page = ref(1)
-const total = ref(0)
-const hasMore = ref(true)
+interface Cat {
+  id: number
+  name: string
+  breed?: string
+  color?: string
+  gender?: string
+  status?: string
+  imagePath?: string
+  imagePaths?: string[]
+}
 
-// 检查登录状态
+const PAGE_SIZE = 10
+
+const dogs = ref<Dog[]>([])
+const dogLoading = ref(false)
+const dogLoadingMore = ref(false)
+const dogPage = ref(1)
+const dogTotal = ref(0)
+const dogHasMore = ref(true)
+
+const cats = ref<Cat[]>([])
+const catLoading = ref(false)
+const catLoadingMore = ref(false)
+const catPage = ref(1)
+const catTotal = ref(0)
+const catHasMore = ref(true)
+
 const checkLogin = () => {
   if (!userStore.isLoggedIn) {
     uni.showModal({
@@ -159,62 +298,123 @@ const checkLogin = () => {
   return true
 }
 
-// 加载宠物列表（第一页，会清空列表）
 const loadDogs = async () => {
   if (!userStore.isLoggedIn) {
     dogs.value = []
-    loading.value = false
+    dogLoading.value = false
     return
   }
-  page.value = 1
-  hasMore.value = true
-  loading.value = true
+  dogPage.value = 1
+  dogHasMore.value = true
+  dogLoading.value = true
   try {
     const res = await getMyDogs({ page: 1, size: PAGE_SIZE })
     const data = res.data
     if (data && typeof data === 'object' && Array.isArray(data.records)) {
       dogs.value = data.records
-      total.value = data.total ?? 0
-      hasMore.value = dogs.value.length < total.value
+      dogTotal.value = data.total ?? 0
+      dogHasMore.value = dogs.value.length < dogTotal.value
     } else {
       dogs.value = []
-      total.value = 0
-      hasMore.value = false
+      dogTotal.value = 0
+      dogHasMore.value = false
     }
   } catch (error) {
-    console.error('加载失败', error)
+    console.error('加载犬只失败', error)
     if (error && typeof error === 'object' && 'code' in error && (error as any).code === 401) {
       dogs.value = []
     }
   } finally {
-    loading.value = false
+    dogLoading.value = false
   }
 }
 
-// 加载更多（下一页，追加到列表）
-const loadMore = async () => {
-  if (!userStore.isLoggedIn || !hasMore.value || loadingMore.value) return
-  loadingMore.value = true
+const loadMoreDogs = async () => {
+  if (!userStore.isLoggedIn || !dogHasMore.value || dogLoadingMore.value) return
+  dogLoadingMore.value = true
   try {
-    const nextPage = page.value + 1
+    const nextPage = dogPage.value + 1
     const res = await getMyDogs({ page: nextPage, size: PAGE_SIZE })
     const data = res.data
     if (data && typeof data === 'object' && Array.isArray(data.records)) {
       dogs.value = dogs.value.concat(data.records)
-      total.value = data.total ?? total.value
-      page.value = nextPage
-      hasMore.value = dogs.value.length < total.value
+      dogTotal.value = data.total ?? dogTotal.value
+      dogPage.value = nextPage
+      dogHasMore.value = dogs.value.length < dogTotal.value
     } else {
-      hasMore.value = false
+      dogHasMore.value = false
     }
   } catch (error) {
-    console.error('加载更多失败', error)
+    console.error('加载更多犬只失败', error)
   } finally {
-    loadingMore.value = false
+    dogLoadingMore.value = false
   }
 }
 
-// 获取犬只所有注册图片（优先 imagePaths，回退 imagePath）
+const loadCats = async () => {
+  if (!userStore.isLoggedIn) {
+    cats.value = []
+    catLoading.value = false
+    return
+  }
+  catPage.value = 1
+  catHasMore.value = true
+  catLoading.value = true
+  try {
+    const res = await getMyCats({ page: 1, size: PAGE_SIZE })
+    const data = res.data
+    if (data && typeof data === 'object' && Array.isArray(data.records)) {
+      cats.value = data.records
+      catTotal.value = data.total ?? 0
+      catHasMore.value = cats.value.length < catTotal.value
+    } else {
+      cats.value = []
+      catTotal.value = 0
+      catHasMore.value = false
+    }
+  } catch (error) {
+    console.error('加载猫咪失败', error)
+    if (error && typeof error === 'object' && 'code' in error && (error as any).code === 401) {
+      cats.value = []
+    }
+  } finally {
+    catLoading.value = false
+  }
+}
+
+const loadMoreCats = async () => {
+  if (!userStore.isLoggedIn || !catHasMore.value || catLoadingMore.value) return
+  catLoadingMore.value = true
+  try {
+    const nextPage = catPage.value + 1
+    const res = await getMyCats({ page: nextPage, size: PAGE_SIZE })
+    const data = res.data
+    if (data && typeof data === 'object' && Array.isArray(data.records)) {
+      cats.value = cats.value.concat(data.records)
+      catTotal.value = data.total ?? catTotal.value
+      catPage.value = nextPage
+      catHasMore.value = cats.value.length < catTotal.value
+    } else {
+      catHasMore.value = false
+    }
+  } catch (error) {
+    console.error('加载更多猫咪失败', error)
+  } finally {
+    catLoadingMore.value = false
+  }
+}
+
+const setPetKind = (kind: PetKind) => {
+  if (petKind.value === kind) return
+  petKind.value = kind
+  if (!userStore.isLoggedIn) return
+  if (kind === 'dog') {
+    loadDogs()
+  } else {
+    loadCats()
+  }
+}
+
 const getDogImages = (dog: Dog): string[] => {
   if (dog.imagePaths && dog.imagePaths.length > 0) {
     return dog.imagePaths
@@ -225,84 +425,101 @@ const getDogImages = (dog: Dog): string[] => {
   return []
 }
 
-// 性别文本
+const getCatImages = (cat: Cat): string[] => {
+  if (cat.imagePaths && cat.imagePaths.length > 0) {
+    return cat.imagePaths
+  }
+  if (cat.imagePath) {
+    return [cat.imagePath]
+  }
+  return []
+}
+
 const genderText = (gender?: string) => {
   const map: Record<string, string> = {
-    'MALE': '公',
-    'FEMALE': '母',
-    'UNKNOWN': '未知'
+    MALE: '公',
+    FEMALE: '母',
+    UNKNOWN: '未知'
   }
   return map[gender || 'UNKNOWN'] || '未知'
 }
 
-// 状态文本
 const statusText = (status?: string) => {
   const map: Record<string, string> = {
-    'ACTIVE': '正常',
-    'LOST': '走失',
-    'FOUND': '已找回',
-    'STRAY': '流浪'
+    ACTIVE: '正常',
+    LOST: '走失',
+    FOUND: '已找回',
+    STRAY: '流浪'
   }
   return map[status || 'ACTIVE'] || '正常'
 }
 
-// 状态样式
-const statusClass = (status?: string) => {
-  return {
-    'status-active': status === 'ACTIVE' || !status,
-    'status-lost': status === 'LOST',
-    'status-found': status === 'FOUND',
-    'status-stray': status === 'STRAY'
-  }
-}
-
-// 跳转添加
 const goToAdd = () => {
-  if (!checkLogin()) {
-    return
-  }
+  if (!checkLogin()) return
   uni.navigateTo({ url: '/pages/dog/add' })
 }
 
-// 查看详情 - 将数据传递过去，避免再次请求
-const viewDetail = (dog: Dog) => {
-  console.log('列表页传递的宠物数据:', dog)
-  console.log('图片路径:', dog.imagePath)
+const viewDogDetail = (dog: Dog) => {
   const dogData = encodeURIComponent(JSON.stringify(dog))
   uni.navigateTo({ url: `/pages/dog/detail?id=${dog.id}&dogData=${dogData}` })
 }
 
-/** 编辑宠物保存成功后刷新列表数据 */
+const viewCatDetail = (cat: Cat) => {
+  const catData = encodeURIComponent(JSON.stringify(cat))
+  uni.navigateTo({ url: `/pages/cat/edit?id=${cat.id}&catData=${catData}` })
+}
+
 const onDogInfoUpdated = () => {
   if (userStore.isLoggedIn) loadDogs()
 }
 
+const onCatInfoUpdated = () => {
+  if (userStore.isLoggedIn) loadCats()
+}
+
+const applyPendingKindFromStorage = () => {
+  try {
+    const pending = uni.getStorageSync(STORAGE_PET_LIST_KIND) as PetKind | ''
+    if (pending === 'cat' || pending === 'dog') {
+      petKind.value = pending
+      uni.removeStorageSync(STORAGE_PET_LIST_KIND)
+    }
+  } catch {
+    // ignore
+  }
+}
+
 onMounted(() => {
   uni.$on('dogInfoUpdated', onDogInfoUpdated)
-  // 检查登录状态
-  if (!userStore.isLoggedIn) {
-    dogs.value = []
-    return
-  }
-  loadDogs()
+  uni.$on('catInfoUpdated', onCatInfoUpdated)
 })
 
 onUnmounted(() => {
   uni.$off('dogInfoUpdated', onDogInfoUpdated)
+  uni.$off('catInfoUpdated', onCatInfoUpdated)
 })
 
 onShow(() => {
+  applyPendingKindFromStorage()
   if (!userStore.isLoggedIn) {
     dogs.value = []
+    cats.value = []
     return
   }
-  loadDogs()
+  if (petKind.value === 'dog') {
+    loadDogs()
+  } else {
+    loadCats()
+  }
 })
 
-// 上拉触底时加载更多
 onReachBottom(() => {
-  if (hasMore.value && !loading.value && !loadingMore.value) {
-    loadMore()
+  if (petKind.value === 'dog') {
+    if (dogHasMore.value && !dogLoading.value && !dogLoadingMore.value) {
+      loadMoreDogs()
+    }
+  } else if (catHasMore.value && !catLoading.value && !catLoadingMore.value) {
+    loadMoreCats()
   }
 })
 </script>
@@ -314,12 +531,11 @@ onReachBottom(() => {
   padding: 30rpx;
 }
 
-/* 头部 */
 .header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 30rpx;
+  margin-bottom: 20rpx;
 }
 
 .header-title {
@@ -354,14 +570,37 @@ onReachBottom(() => {
   opacity: 0.9;
 }
 
-/* 宠物列表 */
+.kind-tabs {
+  display: flex;
+  background: #e5e7eb;
+  border-radius: 16rpx;
+  padding: 6rpx;
+  margin-bottom: 28rpx;
+}
+
+.kind-tab {
+  flex: 1;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #6b7280;
+  padding: 18rpx 0;
+  border-radius: 12rpx;
+  transition: background 0.2s, color 0.2s;
+}
+
+.kind-tab.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
+}
+
 .dog-list {
   display: flex;
   flex-direction: column;
   gap: 24rpx;
 }
 
-/* 宠物卡片样式 - 竖向布局：图片在上，信息在下 */
 .dog-card {
   background: #ffffff;
   border-radius: 16rpx;
@@ -413,7 +652,6 @@ onReachBottom(() => {
   padding: 24rpx;
 }
 
-
 .section-title {
   font-size: 26rpx;
   font-weight: 600;
@@ -435,10 +673,6 @@ onReachBottom(() => {
   align-items: baseline;
   padding: 2rpx 0;
   box-sizing: border-box;
-}
-
-.info-item.full-width {
-  width: 100%;
 }
 
 .info-label {
@@ -480,6 +714,11 @@ onReachBottom(() => {
   color: #2563eb;
 }
 
+.info-value.status-STRAY {
+  background: #fef3c7;
+  color: #b45309;
+}
+
 .card-arrow {
   position: absolute;
   right: 16rpx;
@@ -489,7 +728,6 @@ onReachBottom(() => {
   color: #cccccc;
 }
 
-/* 空状态 */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -520,7 +758,6 @@ onReachBottom(() => {
   border-radius: 48rpx;
 }
 
-/* 加载中 */
 .loading-state {
   display: flex;
   justify-content: center;
@@ -532,7 +769,6 @@ onReachBottom(() => {
   color: #999999;
 }
 
-/* 分页底部 */
 .pagination-footer {
   margin-top: 32rpx;
   padding-bottom: 40rpx;

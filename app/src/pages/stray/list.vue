@@ -10,6 +10,23 @@
       </view>
     </view>
 
+    <view class="kind-tabs">
+      <view
+        class="kind-tab"
+        :class="{ active: petKind === 'dog' }"
+        @click="setPetKind('dog')"
+      >
+        狗狗
+      </view>
+      <view
+        class="kind-tab"
+        :class="{ active: petKind === 'cat' }"
+        @click="setPetKind('cat')"
+      >
+        猫猫
+      </view>
+    </view>
+
     <!-- 搜索栏（全部 Tab） -->
     <view class="search-bar" v-if="activeTab === 'all'">
       <input
@@ -62,7 +79,7 @@
         <text class="distance-top-right" v-if="item.distance != null">{{ formatDistance(item.distance) }}</text>
         <view class="card-image">
           <image v-if="item.imagePath" :src="getImageUrl(item.imagePath)" mode="aspectFill" class="dog-photo" />
-          <view v-else class="dog-photo-placeholder">🐕</view>
+          <view v-else class="dog-photo-placeholder">{{ petKind === 'dog' ? '🐕' : '🐱' }}</view>
         </view>
         <view class="card-content">
           <text class="dog-name">{{ item.name }}</text>
@@ -83,7 +100,7 @@
     <view class="empty-state" v-else-if="!loading">
       <view class="empty-icon">🐾</view>
       <text class="empty-text" v-if="activeTab === 'nearby' && !locationReady">请先允许定位权限</text>
-      <text class="empty-text" v-else>暂无流浪宠物记录</text>
+      <text class="empty-text" v-else>{{ petKind === 'dog' ? '暂无流浪犬记录' : '暂无流浪猫记录' }}</text>
     </view>
 
     <!-- 加载中 -->
@@ -109,9 +126,17 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { onReachBottom } from '@dcloudio/uni-app'
-import { getStrayDogsPage, getNearbyStrayDogs, type StrayDogItem } from '../../api/stray'
+import {
+  getStrayDogsPage,
+  getNearbyStrayDogs,
+  getStrayCatsPage,
+  getNearbyStrayCats,
+  type StrayDogItem
+} from '../../api/stray'
 import { getImageUrl, get } from '../../utils/request'
 
+type PetKind = 'dog' | 'cat'
+const petKind = ref<PetKind>('dog')
 const activeTab = ref<'all' | 'nearby'>('all')
 const keyword = ref('')
 const list = ref<StrayDogItem[]>([])
@@ -127,6 +152,19 @@ const locationReady = ref(false)
 const userLat = ref<number | null>(null)
 const userLng = ref<number | null>(null)
 const locationText = ref('')
+
+const setPetKind = (kind: PetKind) => {
+  if (petKind.value === kind) return
+  petKind.value = kind
+  list.value = []
+  page.value = 1
+  hasMore.value = true
+  if (activeTab.value === 'all') {
+    loadAll()
+  } else if (locationReady.value) {
+    loadNearby()
+  }
+}
 
 const switchTab = (tab: 'all' | 'nearby') => {
   if (activeTab.value === tab) return
@@ -162,7 +200,10 @@ const loadAll = async () => {
   hasMore.value = true
   loading.value = true
   try {
-    const res = await getStrayDogsPage(buildPageParams(1))
+    const res =
+      petKind.value === 'dog'
+        ? await getStrayDogsPage(buildPageParams(1))
+        : await getStrayCatsPage(buildPageParams(1))
     const data = res.data
     if (data && Array.isArray(data.records)) {
       list.value = data.records
@@ -185,7 +226,10 @@ const loadMore = async () => {
   loadingMore.value = true
   try {
     const nextPage = page.value + 1
-    const res = await getStrayDogsPage(buildPageParams(nextPage))
+    const res =
+      petKind.value === 'dog'
+        ? await getStrayDogsPage(buildPageParams(nextPage))
+        : await getStrayCatsPage(buildPageParams(nextPage))
     const data = res.data
     if (data && Array.isArray(data.records)) {
       list.value = list.value.concat(data.records)
@@ -204,7 +248,10 @@ const loadNearby = async () => {
   if (userLat.value == null || userLng.value == null) return
   loading.value = true
   try {
-    const res = await getNearbyStrayDogs({ latitude: userLat.value, longitude: userLng.value, radiusKm: 50, limit: 50 })
+    const res =
+      petKind.value === 'dog'
+        ? await getNearbyStrayDogs({ latitude: userLat.value, longitude: userLng.value, radiusKm: 50, limit: 50 })
+        : await getNearbyStrayCats({ latitude: userLat.value, longitude: userLng.value, radiusKm: 50, limit: 50 })
     list.value = res.data || []
   } catch {
     list.value = []
@@ -308,7 +355,7 @@ const formatDistance = (km: number) => {
 }
 
 const viewDetail = (item: StrayDogItem) => {
-  const dogData = encodeURIComponent(JSON.stringify({
+  const payload = {
     id: item.id,
     name: item.name,
     breed: item.breed,
@@ -317,9 +364,16 @@ const viewDetail = (item: StrayDogItem) => {
     description: item.description,
     status: item.status,
     imagePath: item.imagePath,
-    address: item.address
-  }))
-  uni.navigateTo({ url: `/pages/dog/detail?id=${item.id}&dogData=${dogData}&from=stray` })
+    address: item.address,
+    latitude: item.latitude,
+    longitude: item.longitude
+  }
+  const encoded = encodeURIComponent(JSON.stringify(payload))
+  if (petKind.value === 'dog') {
+    uni.navigateTo({ url: `/pages/dog/detail?id=${item.id}&dogData=${encoded}&from=stray` })
+  } else {
+    uni.navigateTo({ url: `/pages/cat/detail?id=${item.id}&catData=${encoded}&from=stray` })
+  }
 }
 
 onMounted(() => {
@@ -377,6 +431,30 @@ onReachBottom(() => {
 .tab-item.active .tab-text {
   color: #3b82f6;
   font-weight: 600;
+}
+
+.kind-tabs {
+  display: flex;
+  background: #e5e7eb;
+  border-radius: 16rpx;
+  padding: 6rpx;
+  margin: 20rpx 30rpx 16rpx;
+}
+
+.kind-tab {
+  flex: 1;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #6b7280;
+  padding: 18rpx 0;
+  border-radius: 12rpx;
+}
+
+.kind-tab.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
 }
 
 /* 搜索栏 */

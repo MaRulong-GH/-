@@ -17,6 +17,19 @@ export const searchByImage = (filePath: string, topK: number = 10, latitude?: nu
   })
 }
 
+/** 猫寻主 - 对应 /search/cat/image */
+export const searchCatByImage = (filePath: string, topK: number = 10, latitude?: number, longitude?: number, address?: string) => {
+  const formData: Record<string, any> = { topK: topK.toString() }
+  if (latitude != null) formData.latitude = latitude.toString()
+  if (longitude != null) formData.longitude = longitude.toString()
+  if (address) formData.address = address
+  return uploadFile({
+    url: '/search/cat/image',
+    filePath,
+    formData
+  })
+}
+
 export interface SearchRecordItem {
   id: number
   searchImagePath?: string

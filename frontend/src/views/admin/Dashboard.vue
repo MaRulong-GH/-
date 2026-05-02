@@ -17,10 +17,11 @@
             </el-card>
             <el-card class="mini-card">
               <div class="stat-card small">
-                <div class="stat-icon dogs">🐕</div>
+                <div class="stat-icon dogs">🐾</div>
                 <div class="stat-content">
-                  <div class="stat-value small-value">{{ overview?.totalDogs ?? '-' }}</div>
-                  <div class="stat-label">注册犬只</div>
+                  <div class="stat-value small-value">{{ totalPets }}</div>
+                  <div class="stat-label">注册宠物</div>
+                  <div class="stat-subline">犬 {{ overview?.totalDogs ?? '-' }} · 猫 {{ overview?.totalCats ?? 0 }}</div>
                 </div>
               </div>
             </el-card>
@@ -92,12 +93,19 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { StatisticsOverview } from '@/api/adminStatistics'
 import { getStatisticsOverview } from '@/api/adminStatistics'
 
 const overview = ref<StatisticsOverview>()
 const loading = ref(false)
+
+const totalPets = computed(() => {
+  const o = overview.value
+  if (!o || o.totalDogs === undefined || o.totalDogs === null) return '-'
+  const c = o.totalCats ?? 0
+  return Number(o.totalDogs) + Number(c)
+})
 
 const fetchOverview = async () => {
   loading.value = true
@@ -232,6 +240,13 @@ onMounted(() => {
 .stat-label {
   font-size: 14px;
   color: #909399;
+}
+
+.stat-subline {
+  font-size: 12px;
+  color: #606266;
+  margin-top: 4px;
+  line-height: 1.4;
 }
 
 .section-header {
