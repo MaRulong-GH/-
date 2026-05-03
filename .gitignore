@@ -21,6 +21,9 @@ tmp/
 temp/
 uploads/
 
+# 脚本 1 写入的测试用户清单（勿提交）
+scripts/_test_registered_users.jsonl
+
 # 根目录原生插件 dog-detector（若放在 Identification/dog-detector）
 dog-detector/android/local.properties
 dog-detector/android/build/
