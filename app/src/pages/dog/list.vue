@@ -456,7 +456,8 @@ const statusText = (status?: string) => {
 
 const goToAdd = () => {
   if (!checkLogin()) return
-  uni.navigateTo({ url: '/pages/dog/add' })
+  const q = petKind.value === 'cat' ? '?kind=cat' : ''
+  uni.navigateTo({ url: `/pages/dog/add${q}` })
 }
 
 const viewDogDetail = (dog: Dog) => {
