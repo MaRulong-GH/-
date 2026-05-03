@@ -2,13 +2,34 @@
   <view class="page">
     <view class="pet-card" v-if="cat">
       <view class="card-image">
+        <swiper
+          v-if="registrationPhotoRelPaths.length > 1"
+          class="photo-swiper"
+          :indicator-dots="true"
+          :autoplay="false"
+          indicator-color="rgba(0,0,0,0.25)"
+          indicator-active-color="#3b82f6"
+        >
+          <swiper-item v-for="(rel, idx) in registrationPhotoRelPaths" :key="idx">
+            <image
+              :src="getImageUrl(rel)"
+              mode="aspectFill"
+              class="pet-photo photo-preview"
+              @click.stop="onPreviewRegistrationPhoto(idx)"
+            />
+          </swiper-item>
+        </swiper>
         <image
-          v-if="cat.imagePath && cat.imagePath.trim()"
-          :src="getImageUrl(cat.imagePath)"
+          v-else-if="registrationPhotoRelPaths.length === 1"
+          :src="getImageUrl(registrationPhotoRelPaths[0])"
           mode="aspectFill"
-          class="pet-photo"
+          class="pet-photo photo-preview"
+          @click.stop="onPreviewRegistrationPhoto(0)"
         />
         <view v-else class="pet-photo-placeholder">🐱</view>
+        <view v-if="registrationPhotoRelPaths.length > 1" class="photo-count-tag">
+          {{ registrationPhotoRelPaths.length }}张注册照
+        </view>
       </view>
       <view class="card-content">
         <view class="info-section">
@@ -57,13 +78,39 @@
         {{ Number(cat.latitude).toFixed(6) }}, {{ Number(cat.longitude).toFixed(6) }}
       </view>
     </view>
+
+    <!-- 联系主人（寻主识别结果进入，与犬只详情一致） -->
+    <view class="contact-section" v-if="isFromSearch && cat">
+      <view class="contact-title">联系主人</view>
+      <view class="contact-list" v-if="cat.ownerPhone || cat.ownerEmail || cat.ownerName">
+        <view class="contact-item" v-if="cat.ownerName">
+          <text class="contact-label">姓名：</text>
+          <text class="contact-value">{{ cat.ownerName }}</text>
+        </view>
+        <view class="contact-item" v-if="cat.ownerPhone">
+          <text class="contact-label">电话：</text>
+          <text class="contact-value">{{ cat.ownerPhone }}</text>
+          <button class="call-btn" @click="makeCall">拨打</button>
+        </view>
+        <view class="contact-item" v-if="cat.ownerEmail">
+          <text class="contact-label">邮箱：</text>
+          <text class="contact-value">{{ cat.ownerEmail }}</text>
+        </view>
+      </view>
+      <view class="contact-hint" v-else>主人暂未公开联系方式</view>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getImageUrl } from '../../utils/request'
+import { getCatDetail } from '../../api/cat'
+import {
+  collectRegistrationPhotoPaths,
+  previewRegistrationPhotos
+} from '../../utils/petDetailPhotos'
 
 interface CatDetail {
   id: number
@@ -74,12 +121,41 @@ interface CatDetail {
   description?: string
   status?: string
   imagePath?: string
+  imagePaths?: string[]
   latitude?: number
   longitude?: number
   address?: string
+  ownerPhone?: string
+  ownerName?: string
+  ownerEmail?: string
 }
 
 const cat = ref<CatDetail | null>(null)
+const catId = ref(0)
+const isFromSearch = ref(false)
+
+/** 寻主搜索结果里的多图路径（与犬只字段 dogImagePaths 对齐） */
+function pickSearchImagePaths(sd: Record<string, unknown>): string[] {
+  const paths = sd.dogImagePaths ?? sd.imagePaths
+  if (Array.isArray(paths)) {
+    const out: string[] = []
+    for (const p of paths) {
+      if (typeof p === 'string' && p.trim()) out.push(p.trim())
+    }
+    if (out.length) return out
+  }
+  const single = sd.dogImagePath ?? sd.imagePath
+  if (typeof single === 'string' && single.trim()) return [single.trim()]
+  return []
+}
+
+const registrationPhotoRelPaths = computed(() =>
+  collectRegistrationPhotoPaths(cat.value?.imagePaths, cat.value?.imagePath)
+)
+
+const onPreviewRegistrationPhoto = (index: number) => {
+  previewRegistrationPhotos(registrationPhotoRelPaths.value, index, getImageUrl)
+}
 
 const genderText = computed(() => {
   const map: Record<string, string> = {
@@ -100,7 +176,78 @@ const statusText = computed(() => {
   return map[cat.value?.status || 'ACTIVE'] || '正常'
 })
 
+const makeCall = () => {
+  if (cat.value?.ownerPhone) {
+    uni.makePhoneCall({ phoneNumber: cat.value.ownerPhone })
+  }
+}
+
+const loadDetail = async () => {
+  if (!catId.value || isFromSearch.value) return
+  try {
+    const res: any = await getCatDetail(catId.value)
+    const d = res?.data ?? res
+    if (d && typeof d === 'object') {
+      cat.value = {
+        id: d.id,
+        name: d.name,
+        breed: d.breed,
+        color: d.color,
+        gender: d.gender,
+        description: d.description,
+        status: d.status,
+        imagePaths: d.imagePaths,
+        imagePath: d.imagePath,
+        latitude: d.latitude,
+        longitude: d.longitude,
+        address: d.address
+      }
+    }
+  } catch (e) {
+    console.error('加载猫咪详情失败', e)
+    uni.showToast({ title: '加载失败', icon: 'none' })
+  }
+}
+
 onLoad((options) => {
+  if (options?.id) {
+    catId.value = parseInt(String(options.id), 10)
+  }
+  if (options?.from === 'search' && options?.searchData) {
+    isFromSearch.value = true
+    try {
+      const searchData = JSON.parse(decodeURIComponent(options.searchData)) as Record<string, unknown>
+      const searchPaths = pickSearchImagePaths(searchData)
+      cat.value = {
+        id: Number(searchData.dogId),
+        name: String(searchData.dogName ?? ''),
+        breed: typeof searchData.breed === 'string' ? searchData.breed : undefined,
+        color: typeof searchData.color === 'string' ? searchData.color : undefined,
+        gender: typeof searchData.gender === 'string' ? searchData.gender : 'UNKNOWN',
+        description: typeof searchData.description === 'string' ? searchData.description : '',
+        status: typeof searchData.status === 'string' ? searchData.status : 'ACTIVE',
+        imagePaths: searchPaths.length ? searchPaths : undefined,
+        imagePath: searchPaths[0] || '',
+        latitude:
+          searchData.latitude != null && searchData.latitude !== ''
+            ? Number(searchData.latitude)
+            : undefined,
+        longitude:
+          searchData.longitude != null && searchData.longitude !== ''
+            ? Number(searchData.longitude)
+            : undefined,
+        address:
+          (typeof searchData.dogAddress === 'string' && searchData.dogAddress) ||
+          (typeof searchData.address === 'string' ? searchData.address : undefined),
+        ownerPhone: typeof searchData.ownerPhone === 'string' ? searchData.ownerPhone : undefined,
+        ownerName: typeof searchData.ownerName === 'string' ? searchData.ownerName : undefined,
+        ownerEmail: typeof searchData.ownerEmail === 'string' ? searchData.ownerEmail : undefined
+      }
+    } catch (e) {
+      console.error('解析搜索数据失败', e)
+    }
+  }
+
   if (options?.catData) {
     try {
       const raw = JSON.parse(decodeURIComponent(options.catData))
@@ -112,6 +259,7 @@ onLoad((options) => {
         gender: raw.gender,
         description: raw.description,
         status: raw.status,
+        imagePaths: raw.imagePaths,
         imagePath: raw.imagePath,
         latitude: raw.latitude,
         longitude: raw.longitude,
@@ -121,6 +269,13 @@ onLoad((options) => {
       console.error('解析猫咪数据失败', e)
     }
   }
+})
+
+onMounted(() => {
+  if (cat.value) return
+  if (!catId.value) return
+  if (isFromSearch.value) return
+  loadDetail()
 })
 </script>
 
@@ -143,14 +298,36 @@ onLoad((options) => {
 .card-image {
   width: 240rpx;
   min-height: 320rpx;
+  height: 320rpx;
   position: relative;
   flex-shrink: 0;
+}
+
+.photo-swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.photo-count-tag {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 20rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  z-index: 2;
 }
 
 .pet-photo {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.photo-preview {
+  cursor: pointer;
 }
 
 .pet-photo-placeholder {
@@ -260,5 +437,55 @@ onLoad((options) => {
   color: #666666;
   line-height: 1.6;
   word-break: break-all;
+}
+
+/* 联系主人（寻主搜索结果） */
+.contact-section {
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 30rpx;
+}
+
+.contact-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #333333;
+  margin-bottom: 24rpx;
+}
+
+.contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.contact-item {
+  display: flex;
+  align-items: center;
+}
+
+.contact-label {
+  font-size: 28rpx;
+  color: #666666;
+}
+
+.contact-value {
+  font-size: 30rpx;
+  color: #333333;
+  flex: 1;
+}
+
+.call-btn {
+  background: #10b981;
+  color: #ffffff;
+  font-size: 26rpx;
+  padding: 12rpx 32rpx;
+  border-radius: 30rpx;
+  border: none;
+}
+
+.contact-hint {
+  font-size: 28rpx;
+  color: #999999;
 }
 </style>
