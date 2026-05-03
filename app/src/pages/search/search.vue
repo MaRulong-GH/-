@@ -459,24 +459,8 @@ const viewGroupDogDetail = (group: OwnerGroup, dog: DogItem) => {
   }
   const searchData = encodeURIComponent(JSON.stringify(merged))
   if (lastPetKind.value === 'cat') {
-    const catPayload = {
-      id: dog.dogId,
-      name: dog.dogName,
-      breed: dog.breed || '',
-      color: dog.color || '',
-      gender: 'UNKNOWN',
-      status: dog.status || 'ACTIVE',
-      birthDate: '',
-      description: '',
-      latitude: null,
-      longitude: null,
-      address: dog.dogAddress || '',
-      imagePath: dog.dogImagePath,
-      imagePaths: dog.dogImagePaths
-    }
-    const catData = encodeURIComponent(JSON.stringify(catPayload))
     uni.navigateTo({
-      url: `/pages/cat/edit?id=${dog.dogId}&catData=${catData}`
+      url: `/pages/cat/detail?id=${dog.dogId}&from=search&searchData=${searchData}`
     })
     return
   }

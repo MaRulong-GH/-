@@ -4,15 +4,38 @@
     <view class="dog-card" v-if="dog">
       <!-- 左侧图片 -->
       <view class="card-image">
-        <image 
-          v-if="dog.imagePath && dog.imagePath.trim()" 
-          :src="getImageUrl(dog.imagePath)" 
-          mode="aspectFill" 
-          class="dog-photo"
+        <swiper
+          v-if="registrationPhotoRelPaths.length > 1"
+          class="photo-swiper"
+          :indicator-dots="true"
+          :autoplay="false"
+          indicator-color="rgba(0,0,0,0.25)"
+          indicator-active-color="#3b82f6"
+        >
+          <swiper-item v-for="(rel, idx) in registrationPhotoRelPaths" :key="idx">
+            <image
+              :src="getImageUrl(rel)"
+              mode="aspectFill"
+              class="dog-photo photo-preview"
+              @error="handleImageError"
+              @load="handleImageLoad"
+              @click.stop="onPreviewRegistrationPhoto(idx)"
+            />
+          </swiper-item>
+        </swiper>
+        <image
+          v-else-if="registrationPhotoRelPaths.length === 1"
+          :src="getImageUrl(registrationPhotoRelPaths[0])"
+          mode="aspectFill"
+          class="dog-photo photo-preview"
           @error="handleImageError"
           @load="handleImageLoad"
+          @click.stop="onPreviewRegistrationPhoto(0)"
         />
         <view v-else class="dog-photo-placeholder">🐕</view>
+        <view v-if="registrationPhotoRelPaths.length > 1" class="photo-count-tag">
+          {{ registrationPhotoRelPaths.length }}张注册照
+        </view>
       </view>
       
       <!-- 右侧信息 -->
@@ -108,6 +131,10 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getDogDetail, deleteDog } from '../../api/dog'
 import { getImageUrl, get } from '../../utils/request'
+import {
+  collectRegistrationPhotoPaths,
+  previewRegistrationPhotos
+} from '../../utils/petDetailPhotos'
 
 interface DogDetail {
   id: number
@@ -123,6 +150,7 @@ interface DogDetail {
   ownerEmail?: string
   hasRegistration?: boolean
   imagePath?: string
+  imagePaths?: string[]
   latitude?: number
   longitude?: number
   address?: string
@@ -160,7 +188,16 @@ const statusClass = computed(() => ({
   'status-stray': dog.value?.status === 'STRAY'
 }))
 
-const hasRegistration = computed(() => dog.value?.hasRegistration)
+/** 注册照相对路径（用于 getImageUrl），支持多张 */
+const registrationPhotoRelPaths = computed(() =>
+  collectRegistrationPhotoPaths(dog.value?.imagePaths, dog.value?.imagePath)
+)
+
+const hasRegistration = computed(() => registrationPhotoRelPaths.value.length > 0)
+
+const onPreviewRegistrationPhoto = (index: number) => {
+  previewRegistrationPhotos(registrationPhotoRelPaths.value, index, getImageUrl)
+}
 
 // 如果只有经纬度没有地址，尝试反查成可读地址
 const fillAddressByLatLng = async () => {
@@ -187,17 +224,9 @@ const handleImageLoad = () => {
   console.log('图片加载成功:', dog.value?.imagePath)
 }
 
-// 图片加载错误
+// 图片加载错误（多图时不在此清空数据，避免误伤其它张）
 const handleImageError = (e: any) => {
-  console.error('图片加载失败:', {
-    imagePath: dog.value?.imagePath,
-    fullUrl: dog.value?.imagePath ? getImageUrl(dog.value.imagePath) : '无路径',
-    error: e
-  })
-  // 图片加载失败时，隐藏图片显示占位符
-  if (dog.value) {
-    dog.value.imagePath = ''
-  }
+  console.error('图片加载失败:', e)
 }
 
 // 加载详情（从我的宠物进入时）
@@ -304,6 +333,14 @@ onLoad((options) => {
         const searchData = JSON.parse(decodeURIComponent(options.searchData))
         console.log('从搜索结果传递的数据:', searchData)
         // 将搜索结果映射到详情数据
+        const pathsFromSearch =
+          (Array.isArray(searchData.dogImagePaths) && searchData.dogImagePaths) ||
+          (Array.isArray(searchData.imagePaths) && searchData.imagePaths) ||
+          undefined
+        const single =
+          (typeof searchData.dogImagePath === 'string' && searchData.dogImagePath) ||
+          (typeof searchData.imagePath === 'string' && searchData.imagePath) ||
+          ''
         dog.value = {
           id: searchData.dogId,
           name: searchData.dogName,
@@ -313,7 +350,8 @@ onLoad((options) => {
           ownerPhone: searchData.ownerPhone,
           ownerName: searchData.ownerName,
           ownerEmail: searchData.ownerEmail,
-          imagePath: searchData.dogImagePath || searchData.imagePath
+          imagePaths: pathsFromSearch,
+          imagePath: single || (Array.isArray(pathsFromSearch) ? pathsFromSearch[0] : '')
         }
         console.log('详情页数据（搜索来源）:', dog.value)
         console.log('图片路径:', dog.value.imagePath)
@@ -336,8 +374,8 @@ onLoad((options) => {
         status: dogData.status,
         birthDate: dogData.birthDate,
         description: dogData.description,
+        imagePaths: dogData.imagePaths,
         imagePath: dogData.imagePath,
-        hasRegistration: !!dogData.imagePath,
         latitude: dogData.latitude,
         longitude: dogData.longitude,
         address: dogData.address
@@ -395,14 +433,37 @@ onUnmounted(() => {
 .card-image {
   width: 240rpx;
   min-height: 320rpx;
+  height: 320rpx;
   position: relative;
   flex-shrink: 0;
+}
+
+.photo-swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.photo-count-tag {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 20rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  z-index: 2;
 }
 
 .dog-photo {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* 提示可点击预览放大（H5 等） */
+.photo-preview {
+  cursor: pointer;
 }
 
 .dog-photo-placeholder {
