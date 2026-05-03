@@ -11,17 +11,17 @@
     <view class="page" @click="onPageClick">
     <view class="form-card">
       <view class="kind-tabs">
-        <view class="kind-tab active">狗狗</view>
-        <view class="kind-tab" @click="goAddCat">猫猫</view>
+        <view class="kind-tab" :class="{ active: petKind === 'dog' }" @click="setPetKind('dog')">狗狗</view>
+        <view class="kind-tab" :class="{ active: petKind === 'cat' }" @click="setPetKind('cat')">猫猫</view>
       </view>
 
       <view class="input-group">
-        <text class="input-label">宠物名称 <text class="required">*</text></text>
+        <text class="input-label">{{ nameLabel }} <text class="required">*</text></text>
         <input
           class="input-field"
           type="text"
           v-model="form.name"
-          placeholder="请输入宠物名称"
+          :placeholder="namePlaceholder"
           :maxlength="50"
         />
       </view>
@@ -141,7 +141,7 @@
         <textarea
           class="textarea-field"
           v-model="form.description"
-          placeholder="描述宠物的特征、性格等"
+          :placeholder="descPlaceholder"
           :maxlength="500"
         />
       </view>
@@ -176,9 +176,23 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, onMounted } from 'vue'
+import { computed, reactive, ref, onMounted } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import { get } from '../../utils/request'
 import { searchDogBreeds, type DogBreed } from '../../api/dogBreed'
+import { searchCatBreeds, type CatBreed } from '../../api/catBreed'
+
+type PetKind = 'dog' | 'cat'
+
+const petKind = ref<PetKind>('dog')
+
+const nameLabel = computed(() => (petKind.value === 'cat' ? '猫咪名称' : '宠物名称'))
+const namePlaceholder = computed(() =>
+  petKind.value === 'cat' ? '请输入猫咪名称' : '请输入宠物名称'
+)
+const descPlaceholder = computed(() =>
+  petKind.value === 'cat' ? '描述猫咪的特征、性格等' : '描述宠物的特征、性格等'
+)
 
 const locating = ref(false)
 const statusBarPx = ref(0)
@@ -206,7 +220,7 @@ const form = reactive({
 
 // ========== 品种搜索下拉 ==========
 const breedKeyword = ref('')
-const breedOptions = ref<DogBreed[]>([])
+const breedOptions = ref<(DogBreed | CatBreed)[]>([])
 const showBreedDropdown = ref(false)
 const breedLoading = ref(false)
 let breedTimer: ReturnType<typeof setTimeout> | null = null
@@ -214,7 +228,10 @@ let breedTimer: ReturnType<typeof setTimeout> | null = null
 const fetchBreeds = async (keyword: string) => {
   breedLoading.value = true
   try {
-    const res = await searchDogBreeds(keyword)
+    const res =
+      petKind.value === 'cat'
+        ? await searchCatBreeds(keyword)
+        : await searchDogBreeds(keyword)
     breedOptions.value = res.data || []
   } catch {
     breedOptions.value = []
@@ -222,6 +239,23 @@ const fetchBreeds = async (keyword: string) => {
     breedLoading.value = false
   }
 }
+
+const setPetKind = (k: PetKind) => {
+  if (petKind.value === k) return
+  petKind.value = k
+  showBreedDropdown.value = false
+  form.breed = ''
+  breedKeyword.value = ''
+  breedOptions.value = []
+  fetchBreeds('')
+}
+
+onLoad((query: Record<string, string | undefined>) => {
+  const kind = (query?.kind != null ? String(query.kind) : '').toLowerCase()
+  if (kind === 'cat') {
+    petKind.value = 'cat'
+  }
+})
 
 const onBreedInput = () => {
   if (breedTimer) clearTimeout(breedTimer)
@@ -231,7 +265,7 @@ const onBreedInput = () => {
   }, 300)
 }
 
-const selectBreed = (item: DogBreed) => {
+const selectBreed = (item: DogBreed | CatBreed) => {
   form.breed = item.name
   breedKeyword.value = item.name
   showBreedDropdown.value = false
@@ -332,14 +366,13 @@ const openMapPicker = () => {
   })
 }
 
-const goAddCat = () => {
-  uni.redirectTo({ url: '/pages/cat/add' })
-}
-
 // 下一步：跳转到注册页面，携带表单数据
 const handleSubmit = () => {
   if (!form.name.trim()) {
-    uni.showToast({ title: '请输入宠物名称', icon: 'none' })
+    uni.showToast({
+      title: petKind.value === 'cat' ? '请输入猫咪名称' : '请输入宠物名称',
+      icon: 'none'
+    })
     return
   }
 
@@ -357,8 +390,9 @@ const handleSubmit = () => {
     address: form.address
   }))
 
-  uni.navigateTo({ 
-    url: `/pages/dog/register?formData=${formData}` 
+  const regPath = petKind.value === 'cat' ? '/pages/cat/register' : '/pages/dog/register'
+  uni.navigateTo({
+    url: `${regPath}?formData=${formData}`
   })
 }
 </script>
@@ -434,6 +468,10 @@ const handleSubmit = () => {
   color: #6b7280;
   padding: 18rpx 0;
   border-radius: 12rpx;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .kind-tab.active {
