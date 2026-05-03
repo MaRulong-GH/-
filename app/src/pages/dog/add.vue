@@ -366,6 +366,10 @@ const openMapPicker = () => {
   })
 }
 
+const goAddCat = () => {
+  uni.redirectTo({ url: '/pages/cat/add' })
+}
+
 // 下一步：跳转到注册页面，携带表单数据
 const handleSubmit = () => {
   if (!form.name.trim()) {

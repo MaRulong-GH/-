@@ -1,0 +1,25 @@
+{
+  "name": "cat-detector",
+  "id": "cat-detector",
+  "version": "1.0.0",
+  "description": "端侧猫咪检测插件",
+  "_dp_type": "nativeplugin",
+  "_dp_nativeplugin": {
+    "android": {
+      "plugins": [
+        {
+          "type": "module",
+          "name": "cat-detector",
+          "class": "com.catdetector.CatDetectorModule"
+        }
+      ],
+      "integrateType": "aar",
+      "minSdkVersion": "24",
+      "compileOptions": {
+        "sourceCompatibility": "1.8",
+        "targetCompatibility": "1.8"
+      },
+      "abis": ["armeabi-v7a", "arm64-v8a"]
+    }
+  }
+}
