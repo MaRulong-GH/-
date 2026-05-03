@@ -88,7 +88,7 @@
 
 <!-- ===================== 逻辑层（service） ===================== -->
 <script>
-import catDetector from '@nativeplugins/cat-detector/js/cat-detector.js'
+import dogDetector from '@nativeplugins/dog-detector/js/dog-detector.js'
 
 export default {
   data() {
@@ -157,8 +157,8 @@ export default {
       const m = {
         idle: 'AI 已就绪，等待画面…',
         checking: 'AI 实时检测中…',
-        pet: 'AI 已识别到猫咪（活体辅助）',
-        empty: 'AI 未在画面中识别到猫咪'
+        pet: 'AI 已识别到宠物（活体辅助）',
+        empty: 'AI 未在画面中识别到宠物'
       }
       return m[this.aiLiveState] || 'AI 已就绪'
     },
@@ -337,13 +337,13 @@ export default {
           const opts = this.capturedImage.startsWith('data:')
             ? { base64: this.capturedImage }
             : { filePath: this.capturedImage }
-          const result = await catDetector.detect(opts)
+          const result = await dogDetector.detect(opts)
           this.aiResult = result
           if (!result.hasPet) {
             this.aiChecking = false
             uni.showModal({
-              title: '未检测到猫咪',
-              content: '照片中未识别到猫咪，确定要使用此照片吗？',
+              title: '未检测到宠物',
+              content: '照片中未识别到狗狗或猫咪，确定要使用此照片吗？',
               confirmText: '仍然使用',
               cancelText: '重新拍照',
               success: (res) => {
@@ -381,22 +381,22 @@ export default {
       this.aiDetectorReady = false
       try {
         try {
-          if (!catDetector.isAvailable()) {
+          if (!dogDetector.isAvailable()) {
             this.markAiFailed(
               'AI 未生效：未检测到原生插件（使用基础抓拍，点击查看原因）',
-              'cat-detector 原生插件不可用。\n\n可能原因：\n1) 打包时未勾选 cat-detector\n2) 基座/正式包未同步 manifest\n3) aar 版本与 js 桥接不一致\n\n已自动使用「基础稳定抓拍」。'
+              'dog-detector 原生插件不可用。\n\n可能原因：\n1) 打包时未勾选 dog-detector\n2) 基座/正式包未同步 manifest\n3) aar 版本与 js 桥接不一致\n\n已自动使用「基础稳定抓拍」。'
             )
             return
           }
         } catch (e) {
           this.markAiFailed(
             'AI 未生效：插件加载异常（使用基础抓拍，点击查看原因）',
-              'requireNativePlugin(cat-detector) 抛出异常：' + ((e && e.message) ? e.message : String(e))
+            'requireNativePlugin 抛出异常：' + ((e && e.message) ? e.message : String(e))
           )
           return
         }
         try {
-          await catDetector.init()
+          await dogDetector.init()
           this.aiDetectorReady = true
           this.aiStatus = 'ready'
           this.aiFailHint = ''
@@ -405,7 +405,7 @@ export default {
         } catch (e) {
           this.markAiFailed(
             'AI 未生效：模型初始化失败（使用基础抓拍，点击查看原因）',
-            'cat-detector.init 失败：' + ((e && e.message) ? e.message : String(e))
+            'dog-detector.init 失败：' + ((e && e.message) ? e.message : String(e))
           )
         }
       } finally {
@@ -415,7 +415,7 @@ export default {
     },
     releaseAiDetector() {
       if (this.aiDetectorReady) {
-        catDetector.release().catch(() => {})
+        dogDetector.release().catch(() => {})
         this.aiDetectorReady = false
       }
     },
@@ -443,7 +443,7 @@ export default {
     },
     async _runAiDetect(dataUrl) {
       try {
-        const result = await catDetector.detect({ base64: dataUrl })
+        const result = await dogDetector.detect({ base64: dataUrl })
         if (!this.aiDetectorReady) return
         if (result && result.hasPet) {
           this.aiLiveState = 'pet'
