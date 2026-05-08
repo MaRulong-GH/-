@@ -99,7 +99,7 @@ file:
 
 # MinIO对象存储配置
 minio:
-  endpoint: http://192.168.24.130:9000
+  endpoint: http://192.168.0.61:9000
   accessKey: minioadmin
   secretKey: minioadmin
   bucketName: dog-identification

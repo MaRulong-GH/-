@@ -32,6 +32,7 @@ import json
 import mimetypes
 import os
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -209,6 +210,37 @@ def _dog_name_for_index(folder_index: int, name_arg: str) -> str:
     return str(folder_index)
 
 
+def _dog_name_for_folder(folder_name: str, default_index: int, name_arg: str) -> str:
+    if name_arg.strip():
+        return f"{name_arg.strip()}_{folder_name}"
+    return folder_name or str(default_index)
+
+
+def _build_folder_name(index: int, folder_prefix: str, folder_width: int) -> str:
+    if folder_prefix:
+        return f"{folder_prefix}{index:0{folder_width}d}"
+    return str(index)
+
+
+def _discover_folders_by_pattern(root: Path, folder_prefix: str) -> list[tuple[int, Path]]:
+    if not root.is_dir():
+        return []
+    if folder_prefix:
+        pat = re.compile(rf"^{re.escape(folder_prefix)}(\d+)$")
+    else:
+        pat = re.compile(r"^(\d+)$")
+    items: list[tuple[int, Path]] = []
+    for p in root.iterdir():
+        if not p.is_dir():
+            continue
+        m = pat.match(p.name)
+        if not m:
+            continue
+        items.append((int(m.group(1)), p))
+    items.sort(key=lambda x: x[0])
+    return items
+
+
 def main(cfg: dict) -> int:
     base_url = str(cfg.get("base_url") or DEFAULT_BASE_URL).strip().rstrip("/")
     data_root = str(cfg.get("data_root") or DEFAULT_DATA_ROOT).strip()
@@ -239,6 +271,14 @@ def main(cfg: dict) -> int:
     if folder_start < 1:
         print("folder_start 须 >= 1", file=sys.stderr)
         return 2
+    folder_prefix = str(cfg.get("folder_prefix") or "B-")
+    try:
+        folder_width = int(cfg.get("folder_width", 3))
+    except (TypeError, ValueError):
+        folder_width = 3
+    if folder_width < 1:
+        folder_width = 1
+    auto_discover_folders = bool(cfg.get("auto_discover_folders", True))
 
     manifest = Path(users_manifest) if users_manifest else _users_manifest_path()
 
@@ -277,20 +317,46 @@ def main(cfg: dict) -> int:
         else:
             folder_jobs = [(single_dir, (single_dir.name or "dog").strip() or "dog")]
     else:
-        if count < 1:
-            print("count 须 >= 1", file=sys.stderr)
-            return 2
         root = Path(data_root)
         folder_jobs = []
-        folder_end = folder_start + count - 1
-        for folder_index in range(folder_start, folder_start + count):
-            sub = root / str(folder_index)
-            dog_name = _dog_name_for_index(folder_index, name_arg)
-            folder_jobs.append((sub, dog_name))
-        print(
-            f"批量范围: 子文件夹 {folder_start}～{folder_end}（共 {count} 项）",
-            flush=True,
-        )
+        if auto_discover_folders:
+            discovered = _discover_folders_by_pattern(root, folder_prefix)
+            if not discovered:
+                print(
+                    f"未发现匹配目录：root={root.resolve()} prefix={folder_prefix!r}",
+                    file=sys.stderr,
+                )
+                return 2
+            selected = [it for it in discovered if it[0] >= folder_start]
+            if count > 0:
+                selected = selected[:count]
+            if not selected:
+                print(
+                    f"未找到符合范围的目录：folder_start={folder_start} count={count}",
+                    file=sys.stderr,
+                )
+                return 2
+            for seq, (folder_index, sub) in enumerate(selected, start=1):
+                dog_name = _dog_name_for_folder(sub.name, folder_index, name_arg)
+                folder_jobs.append((sub, dog_name))
+            print(
+                f"批量模式(自动扫描): prefix={folder_prefix!r} 起始={folder_start} 实际任务={len(folder_jobs)}",
+                flush=True,
+            )
+        else:
+            if count < 1:
+                print("count 须 >= 1", file=sys.stderr)
+                return 2
+            folder_end = folder_start + count - 1
+            for folder_index in range(folder_start, folder_start + count):
+                folder_name = _build_folder_name(folder_index, folder_prefix, folder_width)
+                sub = root / folder_name
+                dog_name = _dog_name_for_index(folder_index, name_arg)
+                folder_jobs.append((sub, dog_name))
+            print(
+                f"批量范围: 子文件夹 {folder_start}～{folder_end}（共 {count} 项），prefix={folder_prefix!r}",
+                flush=True,
+            )
 
     print("登录用户:", login_username)
     try:
@@ -384,9 +450,16 @@ CONFIG = {
     # 后端根地址（不含 /api/v1）
     "base_url": "http://localhost:8080",
     # 批量：父目录下子文件夹；从 folder_start 起连续处理 count 个
-    "data_root": r"C:\Users\16105\Desktop\dog",
-    "folder_start": 6,
+    "data_root": r"D:\datasets\self_dog_泰迪",
+    "folder_start": 1,
     "count": 43,
+    # 子目录命名支持：
+    # 1) folder_prefix="B-" + folder_width=3 -> B-001/B-002...
+    # 2) folder_prefix="" -> 1/2/3...
+    "folder_prefix": "B-",
+    "folder_width": 3,
+    # True: 按实际存在目录自动扫描（推荐）；False: 严格按 folder_start/count 生成目录名
+    "auto_discover_folders": True,
     # 单目录：填绝对路径则只注册 1 只，并忽略 data_root / count
     "data_dir": "",
     # True：从脚本 1 生成的 _test_registered_users.jsonl 随机选主人
