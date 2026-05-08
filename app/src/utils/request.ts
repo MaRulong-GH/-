@@ -1,3 +1,5 @@
+import { useUserStore } from '../stores/user'
+
 /**
  * 封装uni-app请求
  *
@@ -75,6 +77,39 @@ function getToken(): string {
   return uni.getStorageSync('token') || ''
 }
 
+let unauthorizedModalLock = false
+
+/** Token 失效 / 未授权：清登录态并提示重新登录 */
+export function handleUnauthorized(message?: string) {
+  if (unauthorizedModalLock) {
+    return
+  }
+  unauthorizedModalLock = true
+  try {
+    useUserStore().clearLoginState()
+  } catch (e) {
+    uni.removeStorageSync('token')
+    uni.removeStorageSync('userInfo')
+  }
+  const content = message && message.trim()
+    ? message.trim()
+    : '登录已过期，请重新登录后再试'
+  uni.showModal({
+    title: '登录已过期',
+    content,
+    showCancel: false,
+    confirmText: '去登录',
+    success: () => {
+      uni.reLaunch({ url: '/pages/login/login' })
+    },
+    complete: () => {
+      setTimeout(() => {
+        unauthorizedModalLock = false
+      }, 800)
+    }
+  })
+}
+
 // 统一请求方法
 export function request<T = any>(options: RequestOptions): Promise<ApiResponse<T>> {
   const {
@@ -113,22 +148,70 @@ export function request<T = any>(options: RequestOptions): Promise<ApiResponse<T
           uni.hideLoading()
         }
 
+        if (res.statusCode === 401) {
+          handleUnauthorized(
+            typeof res.data === 'object' && res.data && (res.data as ApiResponse).message
+              ? (res.data as ApiResponse).message
+              : undefined
+          )
+          reject(res.data || { code: 401, message: '未授权' })
+          return
+        }
+
+        // Spring Security 在 JWT 无效/过期且未建立登录态时，历史上常直接返回 HTTP 403（匿名访问被拒绝）
+        if (res.statusCode === 403) {
+          let authLike403 = false
+          let msg403: string | undefined
+          const raw = res.data
+          if (raw && typeof raw === 'object' && typeof (raw as ApiResponse).code === 'number') {
+            const c = (raw as ApiResponse).code
+            msg403 = (raw as ApiResponse).message
+            if (c === 401) {
+              authLike403 = true
+            } else if (c === 403 && msg403 && /未登录|登录已过期|token|JWT|凭证/i.test(msg403)) {
+              authLike403 = true
+            }
+          } else if (typeof raw === 'string') {
+            try {
+              const o = JSON.parse(raw) as ApiResponse
+              if (typeof o.code === 'number') {
+                msg403 = o.message
+                if (o.code === 401) {
+                  authLike403 = true
+                } else if (o.code === 403 && msg403 && /未登录|登录已过期|token|JWT|凭证/i.test(msg403)) {
+                  authLike403 = true
+                }
+              }
+            } catch {
+              // 非 JSON（例如网关 HTML），带 token 访问受保护接口时多为鉴权失败，按过期处理
+              if (token) {
+                authLike403 = true
+              }
+            }
+          } else if (token) {
+            authLike403 = true
+          }
+          if (authLike403) {
+            handleUnauthorized(msg403)
+            reject((raw && typeof raw === 'object' ? raw : { code: 401, message: msg403 || '未授权' }) as ApiResponse)
+            return
+          }
+        }
+
         const response = res.data as ApiResponse<T>
+        if (!response || typeof response.code !== 'number') {
+          if (showError) {
+            uni.showToast({ title: '服务响应异常', icon: 'none' })
+          }
+          reject(response)
+          return
+        }
 
         // 请求成功
         if (response.code === 200) {
           resolve(response)
         } else if (response.code === 401) {
-          // 未授权，跳转登录
-          uni.removeStorageSync('token')
-          uni.removeStorageSync('userInfo')
-          uni.showToast({
-            title: '请重新登录',
-            icon: 'none'
-          })
-          setTimeout(() => {
-            uni.reLaunch({ url: '/pages/login/login' })
-          }, 1500)
+          handleUnauthorized(response.message)
           reject(response)
         } else {
           // 其他错误
@@ -165,13 +248,15 @@ export function uploadFile(options: {
   name?: string
   formData?: Record<string, any>
   showLoading?: boolean
+  showError?: boolean
 }): Promise<ApiResponse> {
   const {
     url,
     filePath,
     name = 'file',
     formData = {},
-    showLoading = true
+    showLoading = true,
+    showError = true
   } = options
 
   return new Promise((resolve, reject) => {
@@ -197,15 +282,54 @@ export function uploadFile(options: {
           uni.hideLoading()
         }
 
+        if (res.statusCode === 401) {
+          let msg: string | undefined
+          try {
+            const body = JSON.parse(res.data as string) as ApiResponse
+            msg = body.message
+          } catch {
+            // ignore
+          }
+          handleUnauthorized(msg)
+          reject({ code: 401, message: msg || '未授权' })
+          return
+        }
+
+        if (res.statusCode === 403) {
+          let msg: string | undefined
+          let code: number | undefined
+          try {
+            const body = JSON.parse(res.data as string) as ApiResponse
+            code = body.code
+            msg = body.message
+          } catch {
+            // ignore
+          }
+          const authLike =
+            code === 401 ||
+            (code === 403 && msg && /未登录|登录已过期|token|JWT|凭证/i.test(msg)) ||
+            (!!token && code === undefined)
+          if (authLike) {
+            handleUnauthorized(msg)
+            reject({ code: 401, message: msg || '未授权' })
+            return
+          }
+        }
+
         try {
-          const response = JSON.parse(res.data) as ApiResponse
+          const response = JSON.parse(res.data as string) as ApiResponse
           if (response.code === 200) {
             resolve(response)
+          } else if (response.code === 401) {
+            handleUnauthorized(response.message)
+            reject(response)
           } else {
-            uni.showToast({
-              title: response.message || '上传失败',
-              icon: 'none'
-            })
+            if (showError) {
+              uni.showToast({
+                title: response.message || '上传失败',
+                icon: 'none'
+              })
+            }
             reject(response)
           }
         } catch (e) {

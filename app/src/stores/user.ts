@@ -47,6 +47,18 @@ export const useUserStore = defineStore('user', () => {
     uni.setStorageSync('userInfo', JSON.stringify(newUserInfo))
   }
 
+  /** 仅清除登录态（token + 用户信息），不整库 clearStorage，供 401 / token 过期 等场景调用 */
+  function clearLoginState() {
+    token.value = ''
+    userInfo.value = null
+    try {
+      uni.removeStorageSync('token')
+      uni.removeStorageSync('userInfo')
+    } catch (e) {
+      console.warn('清除登录存储失败', e)
+    }
+  }
+
   // 登出 - 清除所有缓存数据
   function logout() {
     token.value = ''
@@ -88,6 +100,7 @@ export const useUserStore = defineStore('user', () => {
     isAdmin,
     initFromStorage,
     setLoginInfo,
+    clearLoginState,
     logout,
     updateUserInfo
   }
