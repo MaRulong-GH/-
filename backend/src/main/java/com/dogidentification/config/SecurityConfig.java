@@ -45,6 +45,7 @@ public class SecurityConfig {
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/registration/**").permitAll()
                 .requestMatchers("/search/**").permitAll()
+                .requestMatchers("/check/**").permitAll()
                 .requestMatchers("/geocode/**").permitAll()
                 .requestMatchers("/statistics/**").permitAll()
                 .requestMatchers("/dog-breeds/**").permitAll()
