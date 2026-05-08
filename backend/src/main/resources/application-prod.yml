@@ -1,0 +1,115 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /api/v1
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: ${SWAGGER_ENABLED:false}
+
+spring:
+  application:
+    name: dog-identification
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/dog_identification?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${MYSQL_USERNAME:dog_user}
+    password: ${MYSQL_PASSWORD:}
+    hikari:
+      minimum-idle: ${MYSQL_POOL_MIN_IDLE:5}
+      maximum-pool-size: ${MYSQL_POOL_MAX_SIZE:20}
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:3}
+      timeout: 5000
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:admin}
+    password: ${RABBITMQ_PASSWORD:}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        concurrency: 5
+        max-concurrency: 10
+
+  servlet:
+    multipart:
+      max-file-size: ${MULTIPART_MAX_FILE_SIZE:100MB}
+      max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:100MB}
+
+ai:
+  service:
+    url: ${AI_SERVICE_URL:http://127.0.0.1:8000/ai/v1}
+    timeout: ${AI_SERVICE_TIMEOUT_MS:30000}
+  health:
+    connect-timeout-ms: ${AI_HEALTH_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${AI_HEALTH_READ_TIMEOUT_MS:3000}
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.dogidentification.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: ${MYBATIS_LOG_IMPL:org.apache.ibatis.logging.nologging.NoLoggingImpl}
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+tencent:
+  map:
+    key: ${TENCENT_MAP_KEY:}
+
+jwt:
+  secret: ${JWT_SECRET:}
+  expiration: ${JWT_EXPIRATION_MS:86400000}
+
+file:
+  upload:
+    path: ${FILE_UPLOAD_PATH:/opt/identification/uploads}
+    max-size: ${FILE_UPLOAD_MAX_SIZE:104857600}
+    allowed-types: ${FILE_UPLOAD_ALLOWED_TYPES:jpg,jpeg,png,mp4,avi}
+
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+  accessKey: ${MINIO_ACCESS_KEY:minioadmin}
+  secretKey: ${MINIO_SECRET_KEY:}
+  bucketName: ${MINIO_BUCKET_NAME:dog-identification}
+  enabled: ${MINIO_ENABLED:true}
+
+app:
+  open-pet-register:
+    system-user-id: ${OPEN_PET_REGISTER_SYSTEM_USER_ID:1}
+
+logging:
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.dogidentification: ${LOG_LEVEL_APP:INFO}
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+  file:
+    name: ${LOG_FILE:/opt/identification/logs/backend/application.log}
+    max-size: 10MB
+    max-history: 30
