@@ -147,6 +147,7 @@ import { ref, reactive } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { register } from '../../api/auth'
 import { get } from '../../utils/request'
+import { getUniLocation, onGetLocationFail } from '../../utils/locationPermission'
 
 const userStore = useUserStore()
 const loading = ref(false)
@@ -193,12 +194,9 @@ function applyLocation(lat: number, lng: number, address: string, detail?: {prov
 // ========== 自动定位 ==========
 const autoLocate = () => {
   locating.value = true
-  uni.getLocation({
-    type: 'gcj02',
-    success: (pos) => {
-      reverseGeocode(pos.latitude, pos.longitude)
-    },
-    fail: () => {
+  getUniLocation()
+    .then((pos) => reverseGeocode(pos.latitude, pos.longitude))
+    .catch((err: { errMsg?: string }) => {
       if (typeof navigator !== 'undefined' && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
@@ -206,16 +204,15 @@ const autoLocate = () => {
           },
           () => {
             locating.value = false
-            uni.showToast({ title: '定位失败，请尝试地图选点', icon: 'none' })
+            onGetLocationFail(err)
           },
-          { enableHighAccuracy: true, timeout: 10000 }
+          { enableHighAccuracy: true, timeout: 15000 }
         )
       } else {
         locating.value = false
-        uni.showToast({ title: '定位不可用，请尝试地图选点', icon: 'none' })
+        onGetLocationFail(err)
       }
-    }
-  })
+    })
 }
 
 // 逆地理编码：经纬度 → 详细地址（通过后端代理 /api/v1/geocode/reverse）

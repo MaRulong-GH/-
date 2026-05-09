@@ -208,6 +208,7 @@ import { ref, computed, onMounted } from 'vue'
 import { searchByImage, searchCatByImage } from '../../api/search'
 import { getImageUrl } from '../../utils/request'
 import { get } from '../../utils/request'
+import { getUniLocation } from '../../utils/locationPermission'
 
 interface DogItem {
   dogId: number
@@ -291,14 +292,13 @@ onMounted(() => {
 
 const autoLocate = () => {
   locating.value = true
-  uni.getLocation({
-    type: 'gcj02',
-    success: (pos) => {
+  getUniLocation()
+    .then((pos) => {
       latitude.value = pos.latitude
       longitude.value = pos.longitude
       reverseGeocode(pos.latitude, pos.longitude)
-    },
-    fail: () => {
+    })
+    .catch(() => {
       if (typeof navigator !== 'undefined' && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
@@ -310,13 +310,13 @@ const autoLocate = () => {
             locating.value = false
             locationText.value = ''
           },
-          { enableHighAccuracy: true, timeout: 10000 }
+          { enableHighAccuracy: true, timeout: 15000 }
         )
       } else {
         locating.value = false
+        locationText.value = ''
       }
-    }
-  })
+    })
 }
 
 const reverseGeocode = async (lat: number, lng: number) => {

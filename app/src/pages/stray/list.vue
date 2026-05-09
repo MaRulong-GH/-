@@ -134,6 +134,7 @@ import {
   type StrayDogItem
 } from '../../api/stray'
 import { getImageUrl, get } from '../../utils/request'
+import { getUniLocation, onGetLocationFail } from '../../utils/locationPermission'
 
 type PetKind = 'dog' | 'cat'
 const petKind = ref<PetKind>('dog')
@@ -263,21 +264,20 @@ const loadNearby = async () => {
 const autoLocate = (thenLoad?: 'nearby' | 'all') => {
   locating.value = true
   locationReady.value = false
-  uni.getLocation({
-    type: 'gcj02',
-    success: (pos) => {
+  getUniLocation()
+    .then((pos) => {
       userLat.value = pos.latitude
       userLng.value = pos.longitude
       locationReady.value = true
       reverseGeocode(pos.latitude, pos.longitude)
       if (thenLoad === 'nearby') loadNearby()
       else if (thenLoad === 'all') loadAll()
-    },
-    fail: () => {
+    })
+    .catch((err: { errMsg?: string }) => {
       locating.value = false
       if (thenLoad === 'all') loadAll()
-    }
-  })
+      if (thenLoad === 'nearby') onGetLocationFail(err)
+    })
 }
 
 const reverseGeocode = async (lat: number, lng: number) => {

@@ -1,9 +1,9 @@
 {
     "name" : "宠物犬识别",
-    "appid" : "__UNI__F5AEEF5",
+    "appid" : "__UNI__CEA7233",
     "description" : "宠物犬识别服务APP - 走失犬只寻回与身份核验",
-    "versionName" : "1.3.6",
-    "versionCode" : 136,
+    "versionName" : "1.4.5",
+    "versionCode" : 145,
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,
@@ -17,7 +17,9 @@
         },
         "modules" : {
             "Camera" : {},
-            "livePusher" : {}
+            "livePusher" : {},
+            "Geolocation" : {},
+            "Maps" : {}
         },
         "nativePlugins" : {
             "dog-detector" : {
@@ -37,20 +39,37 @@
         },
         "distribute" : {
             "android" : {
+                "usesCleartextTraffic" : true,
                 "permissions" : [
                     "<uses-permission android:name=\"android.permission.CAMERA\"/>",
                     "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>",
                     "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\"/>",
                     "<uses-permission android:name=\"android.permission.INTERNET\"/>",
-                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>"
                 ],
                 "minSdkVersion" : 24,
                 "targetSdkVersion" : 33
             },
             "ios" : {
-                "dSYMs" : false
+                "dSYMs" : false,
+                "privacyDescription" : {
+                    "NSLocationWhenInUseUsageDescription" : "用于在登记、寻宠等场景获取当前位置，便于展示与走失宠物相关的地理信息"
+                }
             },
-            "sdkConfigs" : {}
+            "sdkConfigs" : {
+                "geolocation" : {
+                    "system" : {
+                        "__platform__" : [ "ios", "android" ]
+                    }
+                },
+                "maps" : {
+                    "qqmap" : {
+                        "key" : "DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL"
+                    }
+                }
+            }
         }
     },
     "quickapp" : {},
@@ -68,7 +87,7 @@
                 "desc" : "获取位置信息用于寻找走失宠物"
             }
         },
-        "requiredPrivateInfos" : [ "chooseImage", "chooseVideo" ]
+        "requiredPrivateInfos" : [ "getLocation", "chooseLocation", "chooseImage", "chooseVideo" ]
     },
     "mp-alipay" : {
         "usingComponents" : true

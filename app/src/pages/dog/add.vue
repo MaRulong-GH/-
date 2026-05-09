@@ -179,6 +179,7 @@
 import { computed, reactive, ref, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { get } from '../../utils/request'
+import { getUniLocation, onGetLocationFail } from '../../utils/locationPermission'
 import { searchDogBreeds, type DogBreed } from '../../api/dogBreed'
 import { searchCatBreeds, type CatBreed } from '../../api/catBreed'
 
@@ -250,7 +251,7 @@ const setPetKind = (k: PetKind) => {
   fetchBreeds('')
 }
 
-onLoad((query: Record<string, string | undefined>) => {
+onLoad((query?: Record<string, string | undefined>) => {
   const kind = (query?.kind != null ? String(query.kind) : '').toLowerCase()
   if (kind === 'cat') {
     petKind.value = 'cat'
@@ -303,16 +304,12 @@ const onDateChange = (e: any) => {
 // 自动定位（与用户注册一致：先取经纬度，再走后端 /geocode/reverse 解析详细地址）
 const getCurrentLocation = () => {
   locating.value = true
-  uni.getLocation({
-    type: 'gcj02',
-    success: (pos) => {
-      reverseGeocode(pos.latitude, pos.longitude)
-    },
-    fail: () => {
+  getUniLocation()
+    .then((pos) => reverseGeocode(pos.latitude, pos.longitude))
+    .catch((err: { errMsg?: string }) => {
       locating.value = false
-      uni.showToast({ title: '定位失败，请检查定位权限', icon: 'none' })
-    }
-  })
+      onGetLocationFail(err)
+    })
 }
 
 const reverseGeocode = async (lat: number, lng: number) => {

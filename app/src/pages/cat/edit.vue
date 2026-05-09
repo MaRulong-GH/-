@@ -150,6 +150,7 @@
 import { reactive, ref, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { get } from '../../utils/request'
+import { getUniLocation, onGetLocationFail } from '../../utils/locationPermission'
 import { getCatDetail, updateCat } from '../../api/cat'
 import { searchCatBreeds, type CatBreed } from '../../api/catBreed'
 
@@ -239,21 +240,19 @@ const reverseGeocode = async (lat: number, lng: number) => {
 
 const getCurrentLocation = () => {
   locating.value = true
-  uni.getLocation({
-    type: 'gcj02',
-    success: (pos) => {
+  getUniLocation()
+    .then((pos) => {
       form.latitude = pos.latitude
       form.longitude = pos.longitude
-      reverseGeocode(pos.latitude, pos.longitude).finally(() => {
+      return reverseGeocode(pos.latitude, pos.longitude).finally(() => {
         locating.value = false
         uni.showToast({ title: '定位成功', icon: 'success' })
       })
-    },
-    fail: () => {
+    })
+    .catch((err: { errMsg?: string }) => {
       locating.value = false
-      uni.showToast({ title: '定位失败，请检查权限', icon: 'none' })
-    }
-  })
+      onGetLocationFail(err)
+    })
 }
 
 const handleSubmit = async () => {
