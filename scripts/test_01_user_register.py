@@ -31,7 +31,7 @@ except ImportError:
     print("请先安装: pip install requests", file=sys.stderr)
     sys.exit(1)
 
-DEFAULT_BASE_URL = "http://localhost:8080"
+DEFAULT_BASE_URL = "http://117.50.34.170"
 API_PREFIX = "/api/v1"
 FIXED_PASSWORD = "123456"
 
@@ -311,8 +311,8 @@ def main(cfg: dict) -> int:
 # 运行参数：只改这里，不要依赖命令行参数。
 # =============================================================================
 CONFIG = {
-    "base_url": "http://localhost:8080",
-    "count": 500,
+    "base_url": "http://117.50.34.170",
+    "count": 1,
     "quiet": False,
     # True：运行前删除用户清单文件（路径见 users_manifest 或默认）
     "reset_manifest": False,

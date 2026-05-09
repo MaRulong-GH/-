@@ -79,7 +79,7 @@ mybatis-plus:
 
 tencent:
   map:
-    key: ${TENCENT_MAP_KEY:}
+    key: ${TENCENT_MAP_KEY:DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL}
 
 jwt:
   secret: ${JWT_SECRET:}

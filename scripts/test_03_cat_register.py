@@ -434,10 +434,10 @@ def main(cfg: dict) -> int:
 # 运行参数：只改这里
 # =============================================================================
 CONFIG = {
-    "base_url": "http://localhost:8080",
+    "base_url": "http://117.50.34.170",
     "data_root": r"D:\datasets\self_cat_蓝猫",
     "folder_start": 1,
-    "count": 50,
+    "count": 1,
     # 子目录命名支持：
     # 1) folder_prefix="B-" + folder_width=3 -> B-001/B-002...
     # 2) folder_prefix="" -> 1/2/3...

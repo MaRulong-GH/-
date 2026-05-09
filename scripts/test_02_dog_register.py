@@ -42,7 +42,7 @@ except ImportError:
     print("请先安装: pip install requests", file=sys.stderr)
     sys.exit(1)
 
-DEFAULT_BASE_URL = "http://localhost:8080"
+DEFAULT_BASE_URL = "http://117.50.34.170"
 API_PREFIX = "/api/v1"
 DEFAULT_DATA_ROOT = r"C:\Users\16105\Desktop\dog"
 ALLOWED_IMAGE_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
@@ -448,11 +448,11 @@ def main(cfg: dict) -> int:
 # =============================================================================
 CONFIG = {
     # 后端根地址（不含 /api/v1）
-    "base_url": "http://localhost:8080",
+    "base_url": "http://117.50.34.170",
     # 批量：父目录下子文件夹；从 folder_start 起连续处理 count 个
     "data_root": r"D:\datasets\self_dog_泰迪",
     "folder_start": 1,
-    "count": 43,
+    "count": 1,
     # 子目录命名支持：
     # 1) folder_prefix="B-" + folder_width=3 -> B-001/B-002...
     # 2) folder_prefix="" -> 1/2/3...
