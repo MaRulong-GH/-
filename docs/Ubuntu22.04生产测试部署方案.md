@@ -134,7 +134,7 @@ Web 管理前端：
 - `app/.env.production`
 - `app/src/utils/request.ts`
 
-结论：`app` 已有本地/生产环境文件，当前 `.env.production` 已改成 `YOUR_DOMAIN_OR_SERVER_IP` 占位符；正式构建前替换为实际 HTTPS 域名或服务器公网 IP。
+结论：`app` 采用**固定公网 IP** 时，`app/.env.production` 中填写 `http://公网IP/api/v1`（经 Nginx 80 反代）。换 IP 须同步修改并重新打包 App。详见 `docs/固定公网IP与App配置说明.md`。
 
 ### 3.5 MySQL 建表脚本完整性
 
@@ -584,12 +584,14 @@ rsync -av --delete frontend/dist/ user@SERVER_IP:/opt/identification/frontend/
 
 ### 10.2 uni-app H5
 
-修改 `app/.env.production`：
+修改 `app/.env.production`（固定公网 IP + HTTP 示例，与 Nginx 监听 IP 一致）：
 
 ```dotenv
-VITE_API_BASE_URL=https://YOUR_DOMAIN_OR_SERVER_IP/api/v1
-VITE_STATIC_BASE_URL=https://YOUR_DOMAIN_OR_SERVER_IP/api/v1
+VITE_API_BASE_URL=http://你的固定公网IP/api/v1
+VITE_STATIC_BASE_URL=http://你的固定公网IP/api/v1
 ```
+
+若已使用 HTTPS 域名，将 `http` 改为 `https` 并替换为域名即可。
 
 构建 H5：
 
@@ -608,7 +610,7 @@ npm run build:h5
 ```nginx
 server {
     listen 80;
-    server_name YOUR_DOMAIN_OR_SERVER_IP;
+    server_name 你的固定公网IP;
 
     client_max_body_size 100m;
 
@@ -748,9 +750,9 @@ curl http://127.0.0.1:8080/api/v1/health
 ### 14.4 Nginx
 
 ```bash
-curl http://YOUR_DOMAIN_OR_SERVER_IP/
-curl http://YOUR_DOMAIN_OR_SERVER_IP/api/v1/swagger-ui.html
-curl http://YOUR_DOMAIN_OR_SERVER_IP/ai/health
+curl http://你的固定公网IP/
+curl http://你的固定公网IP/api/v1/swagger-ui.html
+curl http://你的固定公网IP/ai/health
 ```
 
 ## 15. 当前上线前必须处理的问题
