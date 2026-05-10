@@ -338,6 +338,7 @@ const reverseGeocode = async (lat: number, lng: number) => {
 // 地图选点（与注册页一致）- 用户手动在地图上选择位置
 const openMapPicker = () => {
   uni.chooseLocation({
+    useSecureNetwork: true,
     success: (res: any) => {
       const raw = res.data || res
       let lat = raw.latitude ?? raw.lat

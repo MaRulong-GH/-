@@ -134,6 +134,7 @@ const goToSearch = () => {
 // 修改位置
 const changeLocation = () => {
   uni.chooseLocation({
+    useSecureNetwork: true,
     success: async (res) => {
       try {
         await updateUserInfo({

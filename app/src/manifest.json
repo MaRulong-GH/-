@@ -2,8 +2,8 @@
     "name" : "宠物犬识别",
     "appid" : "__UNI__CEA7233",
     "description" : "宠物犬识别服务APP - 走失犬只寻回与身份核验",
-    "versionName" : "1.4.5",
-    "versionCode" : 145,
+    "versionName" : "1.4.9",
+    "versionCode" : 149,
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,
@@ -19,7 +19,8 @@
             "Camera" : {},
             "livePusher" : {},
             "Geolocation" : {},
-            "Maps" : {}
+            "Maps" : {},
+            "SecureNetwork" : {}
         },
         "nativePlugins" : {
             "dog-detector" : {
@@ -61,11 +62,16 @@
             "sdkConfigs" : {
                 "geolocation" : {
                     "system" : {
-                        "__platform__" : [ "ios", "android" ]
+                        "__platform__" : [ "android" ]
+                    },
+                    "tencent" : {
+                        "__platform__" : [ "android" ],
+                        "apikey_ios" : "",
+                        "apikey_android" : "DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL"
                     }
                 },
                 "maps" : {
-                    "qqmap" : {
+                    "tencent" : {
                         "key" : "DKVBZ-LAML7-ONBXX-H2Q2A-AVYI5-BZFIL"
                     }
                 }

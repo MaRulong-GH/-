@@ -298,6 +298,7 @@ const relocate = () => {
 
 const pickLocationAndSearch = () => {
   uni.chooseLocation({
+    useSecureNetwork: true,
     success: (res: any) => {
       const raw = res?.data || res
       let lat = raw.latitude ?? raw.lat

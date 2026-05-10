@@ -245,6 +245,7 @@ async function reverseGeocode(lat: number, lng: number) {
 // ========== 地图选点 ==========
 const openMapPicker = () => {
   uni.chooseLocation({
+    useSecureNetwork: true,
     success: (res: any) => {
       const raw = res.data || res
       let lat = raw.latitude ?? raw.lat
