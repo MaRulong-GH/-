@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     # 文件配置
     UPLOAD_DIR: str = "/tmp/uploads"
     MAX_FILE_SIZE: int = 100 * 1024 * 1024  # 100MB
-    ALLOWED_IMAGE_TYPES: list = ["image/jpeg", "image/png", "image/jpg"]
+    ALLOWED_IMAGE_TYPES: list = ["image/jpeg", "image/png", "image/jpg", "image/webp"]
     ALLOWED_VIDEO_TYPES: list = ["video/mp4", "video/avi"]
 
     # Milvus配置

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -73,7 +74,7 @@ public class PetOpenRegisterController {
         this.systemUserId = systemUserId;
     }
 
-    @Operation(summary = "开放测试：脚本注册宠物（无需登录）", description = "multipart：pet_id、animal(dog|cat)、images（可多图）")
+    @Operation(summary = "开放测试：脚本注册宠物（无需登录）", description = "multipart：pet_id、animal（dog/cat，不区分大小写）、images（可多图；每张均按 FRONT 注册）")
     @PostMapping("/pets/register")
     public ResponseEntity<Map<String, Object>> registerOpen(
             @RequestParam("pet_id") String petId,
@@ -85,9 +86,9 @@ public class PetOpenRegisterController {
             return fail(HttpStatus.BAD_REQUEST, "pet_id 不能为空");
         }
 
-        String kind = animal == null ? "" : animal.trim().toLowerCase(Locale.ROOT);
-        if (!"dog".equals(kind) && !"cat".equals(kind)) {
-            return fail(HttpStatus.BAD_REQUEST, "animal 必须为 dog 或 cat");
+        String kind = normalizeAnimal(animal);
+        if (kind == null) {
+            return fail(HttpStatus.BAD_REQUEST, "animal 须为 dog 或 cat（不区分大小写，如 DOG、Cat）");
         }
 
         List<MultipartFile> files = filterAndSortImages(images);
@@ -95,15 +96,9 @@ public class PetOpenRegisterController {
             return fail(HttpStatus.BAD_REQUEST, "请至少上传一张图片（images）");
         }
 
-        MultipartFile[] selectedFiles;
-        String[] vectorTypes;
-        if (files.size() >= 2) {
-            selectedFiles = new MultipartFile[]{files.get(0), files.get(1)};
-            vectorTypes = new String[]{"FRONT", "SIDE"};
-        } else {
-            selectedFiles = new MultipartFile[]{files.get(0)};
-            vectorTypes = new String[]{"FRONT"};
-        }
+        MultipartFile[] selectedFiles = files.toArray(MultipartFile[]::new);
+        String[] vectorTypes = new String[selectedFiles.length];
+        Arrays.fill(vectorTypes, "FRONT");
 
         Long uid = systemUserId;
         Result<?> result;
@@ -150,7 +145,7 @@ public class PetOpenRegisterController {
         return fail(status, msg);
     }
 
-    @Operation(summary = "开放测试：按图搜索宠物（无需登录）", description = "multipart：image、animal(dog|cat)、top_k（默认 10）")
+    @Operation(summary = "开放测试：按图搜索宠物（无需登录）", description = "multipart：image、animal（dog/cat，不区分大小写）、top_k（默认 10）")
     @PostMapping("/pets/search")
     public ResponseEntity<Map<String, Object>> searchOpen(
             @RequestParam("image") MultipartFile image,
@@ -165,9 +160,9 @@ public class PetOpenRegisterController {
             return fail(HttpStatus.BAD_REQUEST, "请上传图片文件（image）");
         }
 
-        String kind = animal == null ? "" : animal.trim().toLowerCase(Locale.ROOT);
-        if (!"dog".equals(kind) && !"cat".equals(kind)) {
-            return fail(HttpStatus.BAD_REQUEST, "animal 必须为 dog 或 cat");
+        String kind = normalizeAnimal(animal);
+        if (kind == null) {
+            return fail(HttpStatus.BAD_REQUEST, "animal 须为 dog 或 cat（不区分大小写，如 DOG、Cat）");
         }
 
         int k = topK;
@@ -283,6 +278,28 @@ public class PetOpenRegisterController {
         body.put("success", true);
         body.put("data", data);
         return ResponseEntity.ok(body);
+    }
+
+    /**
+     * 归一化开放接口的 animal 参数（dog / DOG / cat / CAT 等）。
+     *
+     * @return "dog"、"cat"，无法识别时返回 null
+     */
+    private static String normalizeAnimal(String animal) {
+        if (animal == null) {
+            return null;
+        }
+        String k = animal.trim().toLowerCase(Locale.ROOT);
+        if (k.isEmpty()) {
+            return null;
+        }
+        if ("dog".equals(k)) {
+            return "dog";
+        }
+        if ("cat".equals(k)) {
+            return "cat";
+        }
+        return null;
     }
 
     private static List<MultipartFile> filterAndSortImages(MultipartFile[] images) {
