@@ -94,6 +94,73 @@ services:
     networks:
       - dog_network
 
+  # Spring Boot 后端（与手动 java -jar 二选一，勿同时占用 8080）
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dog_identification_backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: "8080"
+      MYSQL_URL: jdbc:mysql://mysql:3306/dog_identification?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      MYSQL_USERNAME: dog_user
+      MYSQL_PASSWORD: dog_pass123
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ""
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: admin
+      RABBITMQ_PASSWORD: admin123
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      AI_SERVICE_URL: http://ai-service:8000/ai/v1
+      # 生产请务必改为强随机串（或通过 env_file 覆盖）
+      # HS256 要求 ≥32 字节左右；上线请改为强随机串
+      JWT_SECRET: "01234567890123456789012345678901"
+      TENCENT_MAP_KEY: ""
+      FILE_UPLOAD_PATH: /data/uploads
+    volumes:
+      - backend_uploads:/data/uploads
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+      - minio
+      - ai-service
+    networks:
+      - dog_network
+
+  # AI 服务（默认容器内 DEVICE=cpu；模型目录挂载见 MODEL_HOST_PATH）
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: dog_identification_ai_service
+    restart: unless-stopped
+    environment:
+      DEVICE: cpu
+      MILVUS_HOST: milvus
+      MILVUS_PORT: "19530"
+      FINETUNED_MODEL_PATH: /models/dog/dog_feature_extractor.pth
+      NOSE_MODEL_PATH: /models/dog/dog_nose_best_model.pth
+      CAT_FINETUNED_MODEL_PATH: /models/cat/cat_best_model.pth
+      YOLO_MODEL_PATH: /models/yolo/yolov8n.pt
+    volumes:
+      # 宿主机模型根目录，默认与常见生产路径一致；可 export MODEL_HOST_PATH=其他路径 后再 compose
+      - ${MODEL_HOST_PATH:-/opt/identification/models}:/models:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      - milvus
+    networks:
+      - dog_network
+
   # Nginx反向代理
   nginx:
     image: nginx:alpine
@@ -118,6 +185,7 @@ volumes:
   minio_data:
   milvus_data:
   rabbitmq_data:
+  backend_uploads:
 
 networks:
   dog_network:

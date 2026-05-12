@@ -1,0 +1,36 @@
+# 虚拟环境（常含 PyTorch，体积可达数 GB）
+.venv/
+venv/
+env/
+
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+.git
+.env
+.env.*
+
+# 文档与杂项
+*.md
+.ipynb_checkpoints/
+
+# 权重与数据（运行时由宿主机 volume 挂载，勿打进 build context）
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+*.bin
+*.h5
+*.pkl
+*.npz
+data/
+datasets/
+runs/
+logs/
+wandb/
+weights/
+models/

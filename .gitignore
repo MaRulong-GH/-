@@ -15,6 +15,7 @@ Thumbs.db
 # Environment
 .env
 .env.local
+scripts/backend-prod.env
 
 # Temporary
 tmp/
