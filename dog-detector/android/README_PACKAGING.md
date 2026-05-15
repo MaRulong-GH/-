@@ -61,3 +61,11 @@ implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.3'
 ```gradle
 implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.3'
 ```
+
+## PetCameraModule（原生预览 + 变焦，与 dog-detector 同 AAR）
+
+- 源码：`android/src/main/java/com/dogdetector/PetCameraModule.java`（当前为占位 `ping` / `startPreview` / `setZoom` 等）。
+- Uni 注册：`app/nativeplugins/dog-detector/package.json` 的 `plugins` 数组中已增加 `name: "pet-camera-kit"`；JS 使用 `uni.requireNativePlugin('pet-camera-kit')`。
+- JS 封装：`app/nativeplugins/dog-detector/js/pet-camera-kit.js`。
+- 重新打 **`dog-detector-release.aar`** 并覆盖 `app/nativeplugins/dog-detector/android/` 后，再打自定义基座/云打包。
+- 后续在 `PetCameraModule` 内接入 **CameraX**（预览、`setZoomRatio`、`ImageAnalysis` 取帧），并在 `dog/camera.vue` / `cat/camera.vue` 用该模块替换 Web `getUserMedia` 路径，与现有 `dogDetector.detect` 串联。
