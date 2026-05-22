@@ -1,3 +1,37 @@
+附加条款：专利限制 (Patent Restrictions) — (C) 2026 MaRulong
+================================================================================
+
+Any person or organization that uses, copies, modifies, or redistributes
+this software and its documentation (the "Work") agrees to the following
+patent terms. If you do not agree, you must not use the Work.
+
+1. No follow-on patent filings. You must not file, or cause others to file,
+   any patent application in any jurisdiction that is based on, derived from,
+   or substantially embodied in the publicly disclosed technical content of
+   the Work (including without limitation system design, algorithms, APIs,
+   training and retrieval pipelines, fusion logic, and client–cloud flows),
+   whether or not modified.
+
+2. No patent enforcement based on the Work. You must not use the Work or
+   derivatives as the primary basis of patent claims against others, except
+   with prior written consent from MaRulong.
+
+3. Reserved to the author. Patent application and enforcement rights related
+   to the Work are reserved by MaRulong, unless otherwise agreed in writing.
+
+4. Redistribution. When you redistribute source or derivatives, you must
+   include this entire Patent Restrictions section unchanged together with
+   the zlib License above.
+
+5. Relationship to zlib. This section is an additional contractual condition
+   on top of the zlib License. It binds parties who obtain the Work under
+   this license. It does not replace copyright terms in sections 1–3 above.
+
+Note: This clause cannot guarantee that unrelated third parties who never
+accepted this license will be barred from filing applications; the author
+may still rely on prior public disclosure and applicable law. Enforceability
+varies by jurisdiction. This is not legal advice.
+=======
 zlib License
 
 (C) 2026 MaRulong
