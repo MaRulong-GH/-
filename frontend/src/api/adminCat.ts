@@ -20,6 +20,7 @@ export interface AdminCat {
   ownerUsername?: string
   ownerPhone?: string
   imagePath?: string
+  imagePaths?: string[]
 }
 
 export interface CatQueryParams {

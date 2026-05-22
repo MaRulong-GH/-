@@ -6,7 +6,7 @@
 
 ## 预览
 
-以下截图位于 **`docs/images/`**，在 GitHub / Gitee 等平台上可直接渲染；本地克隆后亦可对照路径查看原图。含 **自定义相机页** 与 **端侧 AI 检测**（轮廓引导、ONNX 宠物检测提示等）示意。
+以下截图位于 **`docs/images/`**，在 GitHub / Gitee 等平台上可直接渲染；本地克隆后亦可对照路径查看原图。含 **移动端**（首页、相机与端侧 AI、寻主、注册、我的）与 **Web 端**（门户寻主、用户中心犬猫注册、管理后台）示意。
 
 ### 移动端（Uni-app）
 
@@ -44,11 +44,25 @@
 
 ![我的](docs/images/me.png)
 
-### Web：门户与管理
+### Web：门户、用户中心与管理（Vue3）
 
-| ![门户](docs/images/menhu.png) | ![后台 / 管理端](docs/images/houtai.png) |
+**门户 · 以图寻主**
+
+| ![门户首页](docs/images/menhu.png) | ![以图寻主](docs/images/sousuo.png) |
 |:---:|:---:|
-| `menhu.png` | `houtai.png` |
+| `menhu.png` | `sousuo.png` |
+
+**用户中心 · 犬 / 猫注册**（品种搜索、多图采集、质量检测、地图选点等与 App 对齐）
+
+| ![用户中心](docs/images/yonghu.png) | ![犬只注册](docs/images/yonghu-dog.png) | ![猫只注册](docs/images/yonghu-cat.png) |
+|:---:|:---:|:---:|
+| `yonghu.png` | `yonghu-dog.png` | `yonghu-cat.png` |
+
+**管理后台**
+
+| ![后台 / 管理端](docs/images/houtai.png) |
+|:---:|
+| `houtai.png` |
 
 ---
 
@@ -702,7 +716,7 @@ Milvus 会返回 **固定条数** 的近邻，其中可能包含 **相似度很�
 
 - **模型**：联系作者获取本地模型
 - **权重与密钥**：勿提交私有权重、API Key、生产 `.env`；建议各模块提供 `.env.example`。
-- **截图**：见上文「预览」一节（`docs/images/`）。
+- **截图**：见上文「预览」一节（`docs/images/`，含 `sousuo.png`、`yonghu.png`、`yonghu-dog.png`、`yonghu-cat.png` 等 Web 端新增图）。
 
 ## 致谢
 

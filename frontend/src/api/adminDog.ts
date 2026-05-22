@@ -8,6 +8,7 @@ export interface AdminDog {
   color?: string
   gender?: string
   birthDate?: string
+  address?: string
   status?: string
   createdAt?: string
   updatedAt?: string
@@ -15,6 +16,7 @@ export interface AdminDog {
   ownerUsername?: string
   ownerPhone?: string
   imagePath?: string
+  imagePaths?: string[]
 }
 
 export interface DogQueryParams {

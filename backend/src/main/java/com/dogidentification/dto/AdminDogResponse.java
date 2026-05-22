@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 管理员后台犬只列表返回对象
@@ -28,9 +29,9 @@ public class AdminDogResponse {
     private String ownerUsername;
     private String ownerPhone;
 
-    /**
-     * 最新一次注册记录的主文件路径（完整URL）
-     */
+    /** 最新一张注册照（完整 URL，兼容） */
     private String imagePath;
+    /** 该犬只全部注册照 */
+    private List<String> imagePaths;
 }
 

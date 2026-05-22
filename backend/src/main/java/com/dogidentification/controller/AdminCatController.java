@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -103,9 +104,15 @@ public class AdminCatController {
                 dto.setOwnerPhone(owner.getPhone());
             }
 
-            CatRegistration latest = catRegistrationMapper.selectLatestByCatId(cat.getId());
-            if (latest != null) {
-                dto.setImagePath(fileUrlService.getFileUrl(latest.getFilePath()));
+            List<CatRegistration> allRegs = catRegistrationMapper.selectAllByCatId(cat.getId());
+            if (!allRegs.isEmpty()) {
+                List<String> paths = allRegs.stream()
+                        .map(CatRegistration::getFilePath)
+                        .filter(Objects::nonNull)
+                        .map(fileUrlService::getFileUrl)
+                        .collect(Collectors.toList());
+                dto.setImagePaths(paths);
+                dto.setImagePath(paths.get(paths.size() - 1));
             }
             return dto;
         }).collect(Collectors.toList());

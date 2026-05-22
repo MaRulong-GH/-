@@ -47,6 +47,7 @@ export const registerDogWithMultiImages = (params: {
   breed?: string
   color?: string
   gender?: string
+  status?: string
   birthDate?: string
   description?: string
   latitude?: number | null
@@ -60,6 +61,7 @@ export const registerDogWithMultiImages = (params: {
   formData.append('breed', params.breed ?? '')
   formData.append('color', params.color ?? '')
   formData.append('gender', params.gender ?? 'UNKNOWN')
+  formData.append('status', params.status ?? 'ACTIVE')
   formData.append('birthDate', params.birthDate ?? '')
   formData.append('description', params.description ?? '')
   if (params.latitude != null) formData.append('latitude', String(params.latitude))
@@ -68,6 +70,41 @@ export const registerDogWithMultiImages = (params: {
   params.files.forEach((f) => formData.append('files', f))
   params.vectorTypes.forEach((v) => formData.append('vectorTypes', v))
   return request.post<RegistrationResponse>('/registration/dog/multi-image', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+// 注册猫只（多图）：与犬只多图注册一致
+export const registerCatWithMultiImages = (params: {
+  name: string
+  breed?: string
+  color?: string
+  gender?: string
+  status?: string
+  birthDate?: string
+  description?: string
+  latitude?: number | null
+  longitude?: number | null
+  address?: string
+  files: File[]
+  vectorTypes: string[]  // 'FRONT' | 'SIDE' | 'NOSE'
+}) => {
+  const formData = new FormData()
+  formData.append('name', params.name)
+  formData.append('breed', params.breed ?? '')
+  formData.append('color', params.color ?? '')
+  formData.append('gender', params.gender ?? 'UNKNOWN')
+  formData.append('status', params.status ?? 'ACTIVE')
+  formData.append('birthDate', params.birthDate ?? '')
+  formData.append('description', params.description ?? '')
+  if (params.latitude != null) formData.append('latitude', String(params.latitude))
+  if (params.longitude != null) formData.append('longitude', String(params.longitude))
+  if (params.address) formData.append('address', params.address)
+  params.files.forEach((f) => formData.append('files', f))
+  params.vectorTypes.forEach((v) => formData.append('vectorTypes', v))
+  return request.post<RegistrationResponse>('/registration/cat/multi-image', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     }

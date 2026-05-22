@@ -39,8 +39,7 @@
             <el-table-column prop="id" label="ID" width="80" />
             <el-table-column label="照片" width="120">
               <template #default="scope">
-                <img v-if="resolveImageUrl(scope.row.imagePath)" :src="resolveImageUrl(scope.row.imagePath)" class="cat-thumb" alt="" />
-                <div v-else class="thumb-placeholder">无</div>
+                <AdminPetPhotos :image-path="scope.row.imagePath" :image-paths="scope.row.imagePaths" />
               </template>
             </el-table-column>
             <el-table-column prop="name" label="名称" width="140" />
@@ -51,9 +50,18 @@
                 <el-tag>{{ scope.row.status || '未知' }}</el-tag>
               </template>
             </el-table-column>
+            <el-table-column prop="address" label="注册地址" min-width="200" show-overflow-tooltip>
+              <template #default="scope">
+                {{ scope.row.address || '—' }}
+              </template>
+            </el-table-column>
             <el-table-column prop="ownerUsername" label="主人用户名" width="160" />
             <el-table-column prop="ownerPhone" label="主人手机号" width="160" />
-            <el-table-column prop="createdAt" label="创建时间" width="180" />
+            <el-table-column prop="createdAt" label="创建时间" width="180">
+              <template #default="scope">
+                {{ formatDateTime(scope.row.createdAt) }}
+              </template>
+            </el-table-column>
           </el-table>
         </div>
 
@@ -78,15 +86,11 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getAdminCatList, type AdminCat, type CatQueryParams } from '@/api/adminCat'
 import type { PageResult } from '@/api/user'
+import AdminPetPhotos from '@/components/admin/AdminPetPhotos.vue'
+import { formatDateTime } from '@/utils/date'
 
 const loading = ref(false)
 const catList = ref<AdminCat[]>([])
-
-const resolveImageUrl = (path?: string) => {
-  if (!path) return ''
-  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) return path
-  return path.startsWith('/api/v1/') ? path : `/api/v1/${path.replace(/^\//, '')}`
-}
 
 const queryParams = reactive<CatQueryParams>({
   name: '',
@@ -170,6 +174,4 @@ onMounted(() => {
 .search-form { margin-bottom: 16px; flex: 0 0 auto; }
 .table-wrap { flex: 1; min-height: 0; overflow: auto; }
 .pagination { margin-top: 16px; flex: 0 0 auto; text-align: right; }
-.cat-thumb { width: 80px; height: 80px; object-fit: cover; border-radius: 4px; }
-.thumb-placeholder { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; background-color: #f5f5f5; color: #c0c4cc; border-radius: 4px; font-size: 12px; }
 </style>

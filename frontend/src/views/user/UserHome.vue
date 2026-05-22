@@ -25,25 +25,32 @@
     <div class="user-body">
       <div class="user-content">
         <el-row :gutter="16" class="feature-grid">
-          <el-col :span="8">
+          <el-col :span="6">
             <el-card class="feature-card" shadow="never" @click="$router.push('/user/dog-registration')">
-              <div class="card-icon">📸</div>
+              <div class="card-icon">🐕</div>
               <h3>注册犬只</h3>
-              <p>上传您的爱犬照片，建立专属档案</p>
+              <p>上传爱犬照片，建立专属档案</p>
             </el-card>
           </el-col>
-          <el-col :span="8">
-            <el-card class="feature-card" shadow="never" @click="$router.push('/user/search')">
+          <el-col :span="6">
+            <el-card class="feature-card" shadow="never" @click="$router.push('/user/cat-registration')">
+              <div class="card-icon">🐈</div>
+              <h3>注册猫只</h3>
+              <p>上传爱猫照片，建立专属档案</p>
+            </el-card>
+          </el-col>
+          <el-col :span="6">
+            <el-card class="feature-card" shadow="never" @click="$router.push('/find-owner')">
               <div class="card-icon">🔍</div>
               <h3>搜索识别</h3>
-              <p>通过图片快速检索已注册犬只</p>
+              <p>上传照片寻找主人，匹配已注册宠物</p>
             </el-card>
           </el-col>
-          <el-col :span="8">
+          <el-col :span="6">
             <el-card class="feature-card" shadow="never" @click="$router.push('/user/dogs')">
               <div class="card-icon">📋</div>
-              <h3>我的犬只</h3>
-              <p>查看和管理您已注册的犬只</p>
+              <h3>我的宠物</h3>
+              <p>查看和管理已注册的宠物</p>
             </el-card>
           </el-col>
         </el-row>
@@ -57,13 +64,17 @@
               <el-icon><Plus /></el-icon>
               注册新犬只
             </el-button>
-            <el-button size="large" @click="$router.push('/user/search')">
+            <el-button type="warning" size="large" @click="$router.push('/user/cat-registration')">
+              <el-icon><Plus /></el-icon>
+              注册新猫只
+            </el-button>
+            <el-button size="large" @click="$router.push('/find-owner')">
               <el-icon><Search /></el-icon>
               开始搜索
             </el-button>
             <el-button size="large" @click="$router.push('/user/dogs')">
               <el-icon><List /></el-icon>
-              查看我的犬只
+              查看我的宠物
             </el-button>
           </el-space>
         </el-card>
@@ -165,7 +176,7 @@ const handleUserCommand = (command: string) => {
   text-align: center;
   cursor: pointer;
   transition: all 0.3s;
-  height: 190px;
+  height: 180px;
   display: flex;
   flex-direction: column;
   justify-content: center;
