@@ -87,7 +87,11 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="createdAt" label="创建时间" width="180" />
+            <el-table-column prop="createdAt" label="创建时间" width="180">
+              <template #default="scope">
+                {{ formatDateTime(scope.row.createdAt) }}
+              </template>
+            </el-table-column>
             <el-table-column label="操作" width="280" fixed="right">
               <template #default="scope">
                 <el-button type="primary" size="small" @click="handleEdit(scope.row)">编辑</el-button>
@@ -210,6 +214,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
+import { formatDateTime } from '@/utils/date'
 import {
   getUserList,
   createUser,

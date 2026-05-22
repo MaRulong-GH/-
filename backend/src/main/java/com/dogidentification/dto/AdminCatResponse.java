@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class AdminCatResponse {
@@ -25,4 +26,5 @@ public class AdminCatResponse {
     private String ownerUsername;
     private String ownerPhone;
     private String imagePath;
+    private List<String> imagePaths;
 }

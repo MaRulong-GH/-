@@ -22,7 +22,8 @@ const routes: RouteRecordRaw[] = [
     { path: 'profile', name: 'UserProfile', component: () => import('../views/user/UserProfile.vue'), meta: { requiresAuth: true } },
     { path: 'register', name: 'UserRegister', component: () => import('../views/user/UserRegister.vue'), meta: { requiresAuth: false } },
     { path: 'dog-registration', name: 'UserDogRegistration', component: () => import('../views/user/UserDogRegistration.vue'), meta: { requiresAuth: true } },
-    { path: 'search', name: 'UserSearch', component: () => import('../views/Search.vue'), meta: { requiresAuth: true } },
+    { path: 'cat-registration', name: 'UserCatRegistration', component: () => import('../views/user/UserCatRegistration.vue'), meta: { requiresAuth: true } },
+    { path: 'search', redirect: '/find-owner' },
     { path: 'dogs', name: 'UserDogs', component: () => import('../views/Dogs.vue'), meta: { requiresAuth: true } }
   ]},
   { path: '/admin', children: [
@@ -33,8 +34,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'dogs', name: 'AdminDogs', component: () => import('../views/admin/DogManagement.vue') },
       { path: 'cats', name: 'AdminCats', component: () => import('../views/admin/CatManagement.vue') },
       { path: 'ai-test', name: 'AdminAiTest', component: () => import('../views/admin/AiTest.vue') },
-      { path: 'dog-registration', name: 'AdminDogRegistration', component: () => import('../views/admin/DogRegistration.vue') },
-      { path: 'cat-registration', name: 'AdminCatRegistration', component: () => import('../views/admin/CatRegistration.vue') },
+      { path: 'dog-registration', name: 'AdminDogRegistration', component: () => import('../views/user/UserDogRegistration.vue') },
+      { path: 'cat-registration', name: 'AdminCatRegistration', component: () => import('../views/user/UserCatRegistration.vue') },
       { path: 'dog-breeds', name: 'AdminDogBreeds', component: () => import('../views/admin/DogBreedManagement.vue') },
       { path: 'cat-breeds', name: 'AdminCatBreeds', component: () => import('../views/admin/CatBreedManagement.vue') }
     ]}

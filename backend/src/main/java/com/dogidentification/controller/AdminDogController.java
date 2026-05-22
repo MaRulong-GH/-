@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -119,9 +120,15 @@ public class AdminDogController {
                 dto.setOwnerPhone(owner.getPhone());
             }
 
-            Registration latest = registrationMapper.selectLatestByDogId(dog.getId());
-            if (latest != null) {
-                dto.setImagePath(fileUrlService.getFileUrl(latest.getFilePath()));
+            List<Registration> allRegs = registrationMapper.selectAllByDogId(dog.getId());
+            if (!allRegs.isEmpty()) {
+                List<String> paths = allRegs.stream()
+                        .map(Registration::getFilePath)
+                        .filter(Objects::nonNull)
+                        .map(fileUrlService::getFileUrl)
+                        .collect(Collectors.toList());
+                dto.setImagePaths(paths);
+                dto.setImagePath(paths.get(paths.size() - 1));
             }
 
             return dto;

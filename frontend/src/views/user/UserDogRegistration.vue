@@ -1,6 +1,6 @@
 <template>
-  <div class="user-dog-registration">
-    <el-page-header @back="$router.push('/user/home')" title="返回">
+  <div :class="['user-dog-registration', { 'admin-page-shell page-shell': isAdmin }]">
+    <el-page-header @back="router.push(backPath)" :title="backTitle">
       <template #content>
         <span class="page-header-title">犬只注册</span>
       </template>
@@ -25,7 +25,29 @@
             <el-input v-model="form.name" placeholder="请输入犬只名称" />
           </el-form-item>
           <el-form-item label="品种" prop="breed">
-            <el-input v-model="form.breed" placeholder="如：金毛、拉布拉多" />
+            <el-select
+              v-model="form.breed"
+              filterable
+              remote
+              reserve-keyword
+              allow-create
+              default-first-option
+              placeholder="输入关键词搜索品种"
+              :remote-method="searchBreed"
+              :loading="breedLoading"
+              style="width: 100%"
+              @change="onBreedChange"
+            >
+              <el-option
+                v-for="item in breedOptions"
+                :key="item.name"
+                :label="item.name"
+                :value="item.name"
+              >
+                <span>{{ item.name }}</span>
+                <span v-if="item.description" style="float: right; color: #909399; font-size: 12px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ item.description }}</span>
+              </el-option>
+            </el-select>
           </el-form-item>
           <el-form-item label="毛色">
             <el-input v-model="form.color" placeholder="如：金色、黑色" />
@@ -35,6 +57,16 @@
               <el-radio label="MALE">公</el-radio>
               <el-radio label="FEMALE">母</el-radio>
               <el-radio label="UNKNOWN">未知</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-radio-group v-model="form.status">
+              <el-radio label="ACTIVE">
+                <el-tag type="success" size="small" effect="plain">在家</el-tag>
+              </el-radio>
+              <el-radio label="LOST">
+                <el-tag type="danger" size="small" effect="plain">走失</el-tag>
+              </el-radio>
             </el-radio-group>
           </el-form-item>
           <el-form-item label="出生日期">
@@ -57,8 +89,8 @@
           </el-form-item>
           <el-form-item label="位置信息">
             <div class="location-row">
-              <el-button type="primary" :loading="locating" @click="getCurrentLocation">📍 自动定位</el-button>
-              <el-button @click="openMapPicker">🗺️ 地图选点</el-button>
+              <el-button type="primary" :loading="locating" @click="getCurrentLocation">自动定位</el-button>
+              <el-button @click="openMapPicker">地图选点</el-button>
             </div>
             <div v-if="form.address || (form.latitude != null && form.longitude != null)" class="location-info">
               <div class="location-address">{{ form.address || '未解析到详细地址' }}</div>
@@ -74,6 +106,23 @@
 
       <!-- 步骤2: 上传照片（与 App 一致：正面、侧面、鼻纹） -->
       <div v-if="currentStep === 1" class="step-content">
+        <el-alert
+          title="拍照建议"
+          type="info"
+          :closable="false"
+          show-icon
+          style="margin-bottom: 20px"
+        >
+          <template #default>
+            <ul class="photo-tips">
+              <li>光线充足、背景简洁，避免逆光与运动模糊</li>
+              <li>正面照：面朝镜头，五官与耳朵清晰可见</li>
+              <li>侧面照：展示完整体型轮廓，从肩到尾</li>
+              <li>鼻纹照（可选）：近距离对准鼻部，确保纹理清晰</li>
+            </ul>
+          </template>
+        </el-alert>
+
         <div class="photo-section">
           <div class="photo-item">
             <div class="photo-header">
@@ -92,13 +141,19 @@
               <div v-if="!photos.front" class="upload-placeholder">
                 <el-icon class="upload-icon"><Camera /></el-icon>
                 <div>点击或拖拽上传正面照</div>
-                <div class="upload-tip">支持 jpg/png，不超过 10MB</div>
+                <div class="upload-tip">支持 jpg/png，建议 224×224 以上</div>
               </div>
               <div v-else class="preview-wrap">
                 <img :src="photos.front.preview" class="preview-img" alt="正面照" />
                 <div class="preview-mask">
                   <el-button size="small" @click.stop="removePhoto('front')">重新上传</el-button>
                 </div>
+                <el-tag
+                  v-if="photos.front.quality"
+                  :type="qualityTagType(photos.front.quality)"
+                  size="small"
+                  class="quality-tag"
+                >{{ qualityLabel(photos.front.quality) }}</el-tag>
               </div>
             </el-upload>
           </div>
@@ -120,13 +175,19 @@
               <div v-if="!photos.side" class="upload-placeholder">
                 <el-icon class="upload-icon"><Camera /></el-icon>
                 <div>点击或拖拽上传侧面照</div>
-                <div class="upload-tip">支持 jpg/png，不超过 10MB</div>
+                <div class="upload-tip">支持 jpg/png，建议 224×224 以上</div>
               </div>
               <div v-else class="preview-wrap">
                 <img :src="photos.side.preview" class="preview-img" alt="侧面照" />
                 <div class="preview-mask">
                   <el-button size="small" @click.stop="removePhoto('side')">重新上传</el-button>
                 </div>
+                <el-tag
+                  v-if="photos.side.quality"
+                  :type="qualityTagType(photos.side.quality)"
+                  size="small"
+                  class="quality-tag"
+                >{{ qualityLabel(photos.side.quality) }}</el-tag>
               </div>
             </el-upload>
           </div>
@@ -134,7 +195,7 @@
           <div class="photo-item">
             <div class="photo-header">
               <span class="photo-title">鼻纹照 <el-tag size="small" type="info">选填</el-tag></span>
-              <span class="photo-desc">近距离拍摄鼻部纹理（保险等场景需要）</span>
+              <span class="photo-desc">近距离拍摄鼻部纹理，可显著提升匹配精度</span>
             </div>
             <el-upload
               class="photo-upload"
@@ -148,13 +209,19 @@
               <div v-if="!photos.nose" class="upload-placeholder nose-optional">
                 <el-icon class="upload-icon"><ZoomIn /></el-icon>
                 <div>点击或拖拽上传鼻纹照</div>
-                <div class="upload-tip">选填</div>
+                <div class="upload-tip">选填，建议鼻部占画面 50% 以上</div>
               </div>
               <div v-else class="preview-wrap">
                 <img :src="photos.nose.preview" class="preview-img" alt="鼻纹照" />
                 <div class="preview-mask">
                   <el-button size="small" @click.stop="removePhoto('nose')">删除</el-button>
                 </div>
+                <el-tag
+                  v-if="photos.nose.quality"
+                  :type="qualityTagType(photos.nose.quality)"
+                  size="small"
+                  class="quality-tag"
+                >{{ qualityLabel(photos.nose.quality) }}</el-tag>
               </div>
             </el-upload>
           </div>
@@ -172,6 +239,11 @@
           <el-descriptions-item label="品种">{{ form.breed || '未填写' }}</el-descriptions-item>
           <el-descriptions-item label="毛色">{{ form.color || '未填写' }}</el-descriptions-item>
           <el-descriptions-item label="性别">{{ getGenderText(form.gender) }}</el-descriptions-item>
+          <el-descriptions-item label="状态">
+            <el-tag :type="form.status === 'LOST' ? 'danger' : 'success'" size="small">
+              {{ form.status === 'LOST' ? '走失' : '在家' }}
+            </el-tag>
+          </el-descriptions-item>
           <el-descriptions-item label="出生日期">{{ form.birthDate || '未填写' }}</el-descriptions-item>
           <el-descriptions-item label="位置">{{ form.address || '未填写' }}</el-descriptions-item>
           <el-descriptions-item label="正面照">{{ photos.front ? '已上传' : '未上传' }}</el-descriptions-item>
@@ -212,7 +284,7 @@
             </el-descriptions>
             <div style="margin-top: 20px">
               <el-button type="primary" @click="handleReset">继续注册</el-button>
-              <el-button @click="$router.push('/user/home')">返回主页</el-button>
+              <el-button @click="router.push(backPath)">{{ homeButtonText }}</el-button>
             </div>
           </template>
         </el-result>
@@ -223,11 +295,16 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { useRegistrationContext } from '@/composables/useRegistrationContext'
 import { Camera, ZoomIn } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
 import { registerDogWithMultiImages, type RegistrationResponse } from '@/api/registration'
 import request from '@/api/request'
+
+const router = useRouter()
+const { isAdmin, backPath, backTitle, homeButtonText } = useRegistrationContext()
 
 const currentStep = ref(0)
 const formRef = ref<FormInstance>()
@@ -235,11 +312,48 @@ const locating = ref(false)
 const submitting = ref(false)
 const registrationResult = ref<RegistrationResponse | null>(null)
 
+// --- 品种搜索 ---
+const breedLoading = ref(false)
+const breedOptions = ref<Array<{ name: string; description?: string }>>([])
+/** 品种名称 -> 品种描述，用于选择后回填「描述」 */
+const breedDescMap = ref<Record<string, string>>({})
+
+async function searchBreed(query: string) {
+  if (!query) {
+    breedOptions.value = []
+    return
+  }
+  breedLoading.value = true
+  try {
+    const res: any = await request.get('/dog-breeds/search', { params: { keyword: query, limit: 30 } })
+    breedOptions.value = (res?.data || []).map((b: any) => {
+      const name = b.name || String(b)
+      const description = b.description || ''
+      if (description) breedDescMap.value[name] = description
+      return { name, description }
+    })
+  } catch {
+    breedOptions.value = []
+  } finally {
+    breedLoading.value = false
+  }
+}
+
+function onBreedChange(name: string) {
+  if (!name) return
+  const desc = breedDescMap.value[name]
+  if (desc) {
+    form.description = desc
+  }
+}
+
+// --- 表单 ---
 const form = reactive({
   name: '',
   breed: '',
   color: '',
   gender: 'UNKNOWN',
+  status: 'ACTIVE',
   birthDate: '',
   description: '',
   latitude: null as number | null,
@@ -249,23 +363,39 @@ const form = reactive({
 
 const rules: FormRules = {
   name: [{ required: true, message: '请输入犬只名称', trigger: 'blur' }],
-  breed: [{ required: true, message: '请输入品种', trigger: 'blur' }]
+  breed: [{ required: true, message: '请输入或选择品种', trigger: 'change' }]
 }
 
+// --- 照片与质量检测 ---
+type QualityLevel = 'good' | 'ok' | 'bad'
 type PhotoKey = 'front' | 'side' | 'nose'
-const photos = reactive<Record<PhotoKey, { file: File; preview: string } | null>>({
+interface PhotoItem {
+  file: File
+  preview: string
+  quality?: QualityLevel
+}
+const photos = reactive<Record<PhotoKey, PhotoItem | null>>({
   front: null,
   side: null,
   nose: null
 })
 
-const canGoConfirm = computed(() => !!photos.front && !!photos.side)
+const canGoConfirm = computed(() => {
+  if (!photos.front || !photos.side) return false
+  if (photos.front.quality === 'bad' || photos.side.quality === 'bad') return false
+  return true
+})
 
 function setPhoto(key: PhotoKey, uploadFile: UploadFile) {
   const raw = uploadFile.raw
   if (!raw) return
+  if (raw.size > 10 * 1024 * 1024) {
+    ElMessage.warning('图片大小不能超过 10MB')
+    return
+  }
   const preview = URL.createObjectURL(raw)
   photos[key] = { file: raw, preview }
+  checkQuality(key, raw)
 }
 
 function removePhoto(key: PhotoKey) {
@@ -273,6 +403,81 @@ function removePhoto(key: PhotoKey) {
   photos[key] = null
 }
 
+function checkQuality(key: PhotoKey, file: File) {
+  const img = new Image()
+  img.onload = () => {
+    const w = img.naturalWidth
+    const h = img.naturalHeight
+    const minDim = Math.min(w, h)
+    let level: QualityLevel = 'good'
+    if (minDim < 150) {
+      level = 'bad'
+    } else if (minDim < 224) {
+      level = 'ok'
+    }
+
+    if (level === 'good' || level === 'ok') {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        const checkSize = 224
+        canvas.width = checkSize
+        canvas.height = checkSize
+        ctx.drawImage(img, 0, 0, checkSize, checkSize)
+        const imageData = ctx.getImageData(0, 0, checkSize, checkSize)
+        const gray = new Float32Array(checkSize * checkSize)
+        for (let i = 0; i < gray.length; i++) {
+          const idx = i * 4
+          gray[i] = 0.299 * imageData.data[idx] + 0.587 * imageData.data[idx + 1] + 0.114 * imageData.data[idx + 2]
+        }
+        let lapVar = 0
+        let count = 0
+        for (let y = 1; y < checkSize - 1; y++) {
+          for (let x = 1; x < checkSize - 1; x++) {
+            const idx = y * checkSize + x
+            const lap = gray[idx - checkSize] + gray[idx + checkSize] + gray[idx - 1] + gray[idx + 1] - 4 * gray[idx]
+            lapVar += lap * lap
+            count++
+          }
+        }
+        lapVar /= count
+        if (lapVar < 30) {
+          level = 'bad'
+        } else if (lapVar < 80) {
+          level = level === 'good' ? 'ok' : level
+        }
+      }
+    }
+
+    if (photos[key]) {
+      photos[key]!.quality = level
+    }
+    if (level === 'bad') {
+      ElMessage.warning(`${getPhotoName(key)}清晰度不足或分辨率过低，建议重新拍摄`)
+    }
+    URL.revokeObjectURL(img.src)
+  }
+  img.src = URL.createObjectURL(file)
+}
+
+function getPhotoName(key: PhotoKey) {
+  const map: Record<PhotoKey, string> = { front: '正面照', side: '侧面照', nose: '鼻纹照' }
+  return map[key]
+}
+
+function qualityTagType(q?: QualityLevel) {
+  if (q === 'good') return 'success'
+  if (q === 'ok') return 'warning'
+  return 'danger'
+}
+
+function qualityLabel(q?: QualityLevel) {
+  if (q === 'good') return '清晰'
+  if (q === 'ok') return '一般'
+  return '模糊'
+}
+
+// --- 步骤流转 ---
 function goStep1() {
   formRef.value?.validate((valid) => {
     if (valid) currentStep.value = 1
@@ -281,12 +486,17 @@ function goStep1() {
 
 function goStep2() {
   if (!canGoConfirm.value) {
-    ElMessage.warning('请上传正面照和侧面照')
+    if (photos.front?.quality === 'bad' || photos.side?.quality === 'bad') {
+      ElMessage.warning('正面照或侧面照清晰度不足，请重新上传')
+    } else {
+      ElMessage.warning('请上传正面照和侧面照')
+    }
     return
   }
   currentStep.value = 2
 }
 
+// --- 定位 ---
 function getCurrentLocation() {
   locating.value = true
   if (!navigator.geolocation) {
@@ -322,9 +532,9 @@ function getCurrentLocation() {
 
 function openMapPicker() {
   ElMessage.info('请使用 App 或支持地图的浏览器进行选点')
-  // 可选：集成地图选点组件或跳转地图页
 }
 
+// --- 提交 ---
 async function handleSubmit() {
   if (!photos.front?.file || !photos.side?.file) {
     ElMessage.warning('请上传正面照和侧面照')
@@ -344,6 +554,7 @@ async function handleSubmit() {
       breed: form.breed,
       color: form.color,
       gender: form.gender,
+      status: form.status,
       birthDate: form.birthDate,
       description: form.description,
       latitude: form.latitude,
@@ -372,6 +583,7 @@ function handleReset() {
   form.breed = ''
   form.color = ''
   form.gender = 'UNKNOWN'
+  form.status = 'ACTIVE'
   form.birthDate = ''
   form.description = ''
   form.latitude = null
@@ -381,6 +593,7 @@ function handleReset() {
     if (photos[k]?.preview) URL.revokeObjectURL(photos[k]!.preview)
     photos[k] = null
   })
+  breedDescMap.value = {}
   formRef.value?.clearValidate()
 }
 
@@ -395,6 +608,16 @@ function getGenderText(gender: string) {
   padding: 20px;
   max-width: 800px;
   margin: 0 auto;
+}
+
+.user-dog-registration.admin-page-shell {
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .page-header-title {
@@ -453,6 +676,13 @@ function getGenderText(gender: string) {
   font-size: 12px;
   color: #999;
   margin-top: 8px;
+}
+
+.photo-tips {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.8;
+  font-size: 13px;
 }
 
 .photo-section {
@@ -546,6 +776,12 @@ function getGenderText(gender: string) {
 
 .preview-wrap:hover .preview-mask {
   opacity: 1;
+}
+
+.quality-tag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 
 .step-actions {

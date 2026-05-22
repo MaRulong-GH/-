@@ -11,6 +11,7 @@ export interface MyDog {
   description?: string
   status?: string
   imagePath?: string
+  imagePaths?: string[]
   createdAt?: string
   updatedAt?: string
 }
