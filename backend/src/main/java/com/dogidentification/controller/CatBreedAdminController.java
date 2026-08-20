@@ -54,7 +54,11 @@ public class CatBreedAdminController {
     @Operation(summary = "删除猫种")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
-        catBreedService.delete(id);
-        return Result.success();
+        try {
+            catBreedService.delete(id);
+            return Result.success();
+        } catch (IllegalArgumentException e) {
+            return Result.error(404, e.getMessage());
+        }
     }
 }

@@ -44,6 +44,9 @@ public class CatBreedServiceImpl implements CatBreedService {
 
     @Override
     public void delete(Long id) {
+        if (catBreedMapper.selectById(id) == null) {
+            throw new IllegalArgumentException("猫种不存在或已删除");
+        }
         catBreedMapper.deleteById(id);
     }
 }

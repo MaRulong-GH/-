@@ -12,7 +12,7 @@ public interface DogMapper extends BaseMapper<Dog> {
     /**
      * 根据用户ID和犬只名称查询
      */
-    @Select("SELECT * FROM dogs WHERE user_id = #{userId} AND name = #{name} ORDER BY created_at DESC LIMIT 1")
+    @Select("SELECT * FROM dogs WHERE user_id = #{userId} AND name = #{name} AND deleted = 0 ORDER BY created_at DESC LIMIT 1")
     Dog selectByUserIdAndName(@Param("userId") Long userId, @Param("name") String name);
 }
 

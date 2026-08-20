@@ -79,52 +79,53 @@ public class DataInitializer implements CommandLineRunner {
      * 初始化管理员用户
      */
     private void initAdminUser() {
-        // 检查admin用户是否已存在
         User existingAdmin = userMapper.selectByUsername("admin");
-        
+
         if (existingAdmin == null) {
-            log.info("创建管理员用户: admin");
-            
-            // 创建用户
-            User admin = new User();
-            admin.setUsername("admin");
-            admin.setPassword(passwordEncoder.encode("admin123"));
-            admin.setEmail("admin@dogidentification.com");
-            admin.setStatus(1);
-            admin.setCreatedAt(LocalDateTime.now());
-            admin.setUpdatedAt(LocalDateTime.now());
-            
-            userMapper.insert(admin);
-            
-            // 获取管理员角色
-            Role adminRole = roleMapper.selectByRoleCode("ADMIN");
-            if (adminRole != null) {
-                // 关联管理员角色
-                UserRole userRole = new UserRole();
-                userRole.setUserId(admin.getId());
-                userRole.setRoleId(adminRole.getId());
-                userRole.setCreatedAt(LocalDateTime.now());
-                userRoleMapper.insert(userRole);
-                log.info("管理员用户创建成功: admin / admin123，已分配管理员角色");
+            String encodedPassword = passwordEncoder.encode("admin123");
+            int restored = userMapper.restoreDeletedByUsername(
+                    "admin",
+                    encodedPassword,
+                    "admin@dogidentification.com"
+            );
+            if (restored > 0) {
+                existingAdmin = userMapper.selectByUsername("admin");
+                log.info("已恢复逻辑删除的管理员用户: admin");
             } else {
-                log.warn("管理员角色不存在，无法分配角色");
+                log.info("创建管理员用户: admin");
+                existingAdmin = new User();
+                existingAdmin.setUsername("admin");
+                existingAdmin.setPassword(encodedPassword);
+                existingAdmin.setEmail("admin@dogidentification.com");
+                existingAdmin.setStatus(1);
+                existingAdmin.setCreatedAt(LocalDateTime.now());
+                existingAdmin.setUpdatedAt(LocalDateTime.now());
+                userMapper.insert(existingAdmin);
             }
         } else {
             log.info("管理员用户已存在，跳过创建");
-            
-            // 检查是否已分配角色
+        }
+
+        if (existingAdmin != null) {
             var existingRoles = userRoleMapper.selectByUserId(existingAdmin.getId());
             if (existingRoles.isEmpty()) {
-                // 如果用户存在但没有角色，分配管理员角色
                 Role adminRole = roleMapper.selectByRoleCode("ADMIN");
-                if (adminRole != null) {
+                if (adminRole == null) {
+                    log.warn("管理员角色不存在，无法分配角色");
+                    return;
+                }
+                int restored = userRoleMapper.restoreByUserIdAndRoleId(
+                        existingAdmin.getId(),
+                        adminRole.getId()
+                );
+                if (restored == 0) {
                     UserRole userRole = new UserRole();
                     userRole.setUserId(existingAdmin.getId());
                     userRole.setRoleId(adminRole.getId());
                     userRole.setCreatedAt(LocalDateTime.now());
                     userRoleMapper.insert(userRole);
-                    log.info("为已存在的管理员用户分配角色");
                 }
+                log.info("已为管理员用户恢复或分配管理员角色");
             }
         }
     }

@@ -35,6 +35,16 @@ public interface AiService {
     Map<String, Object> searchFusedCat(MultipartFile file, int topK);
 
     /**
+     * 从犬整体与鼻纹 Milvus 集合删除指定犬只的全部向量。
+     */
+    Map<String, Object> deleteDogVectors(Long dogId);
+
+    /**
+     * 从猫整体与局部 Milvus 集合删除指定猫只的全部向量。
+     */
+    Map<String, Object> deleteCatVectors(Long catId);
+
+    /**
      * 提取视频关键帧
      */
     List<String> extractKeyframes(MultipartFile file, int count);

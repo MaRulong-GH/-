@@ -11,9 +11,9 @@ import java.util.List;
 @Mapper
 public interface CatRegistrationMapper extends BaseMapper<CatRegistration> {
 
-    @Select("SELECT * FROM cat_registrations WHERE cat_id = #{catId} ORDER BY created_at DESC LIMIT 1")
+    @Select("SELECT * FROM cat_registrations WHERE cat_id = #{catId} AND deleted = 0 ORDER BY created_at DESC LIMIT 1")
     CatRegistration selectLatestByCatId(@Param("catId") Long catId);
 
-    @Select("SELECT * FROM cat_registrations WHERE cat_id = #{catId} AND status = 'SUCCESS' ORDER BY created_at DESC")
+    @Select("SELECT * FROM cat_registrations WHERE cat_id = #{catId} AND status = 'SUCCESS' AND deleted = 0 ORDER BY created_at DESC")
     List<CatRegistration> selectAllByCatId(@Param("catId") Long catId);
 }

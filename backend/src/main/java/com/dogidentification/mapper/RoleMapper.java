@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface RoleMapper extends BaseMapper<Role> {
     
-    @Select("SELECT * FROM roles WHERE role_code = #{roleCode}")
+    @Select("SELECT * FROM roles WHERE role_code = #{roleCode} AND deleted = 0")
     Role selectByRoleCode(String roleCode);
 }
 

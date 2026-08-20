@@ -7,6 +7,7 @@ import com.dogidentification.dto.*;
 import com.dogidentification.entity.User;
 import com.dogidentification.mapper.UserMapper;
 import com.dogidentification.service.UserRoleService;
+import com.dogidentification.service.PetDeletionService;
 import com.dogidentification.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,6 +26,7 @@ public class UserServiceImpl implements UserService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final UserRoleService userRoleService;
+    private final PetDeletionService petDeletionService;
 
     @Override
     public Result<Page<UserResponse>> getUserList(UserQueryRequest request) {
@@ -143,10 +145,13 @@ public class UserServiceImpl implements UserService {
             return Result.error(2001, "用户不存在");
         }
 
-        // 删除用户角色关联
+        // 物理删除关联向量，逻辑删除宠物、注册记录与搜索记录
+        petDeletionService.deletePetsByUserId(id);
+
+        // 逻辑删除用户角色关联
         userRoleService.removeAllRoles(id);
 
-        // 删除用户
+        // 逻辑删除用户
         userMapper.deleteById(id);
 
         return Result.success("删除成功");

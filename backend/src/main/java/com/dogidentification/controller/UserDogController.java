@@ -12,6 +12,7 @@ import com.dogidentification.mapper.DogMapper;
 import com.dogidentification.mapper.RegistrationMapper;
 import com.dogidentification.mapper.UserMapper;
 import com.dogidentification.service.FileUrlService;
+import com.dogidentification.service.PetDeletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ public class UserDogController {
     private final RegistrationMapper registrationMapper;
     private final UserMapper userMapper;
     private final FileUrlService fileUrlService;
+    private final PetDeletionService petDeletionService;
 
     @Operation(summary = "获取我的犬只列表（分页）")
     @GetMapping
@@ -103,8 +105,12 @@ public class UserDogController {
         if (!userId.equals(dog.getUserId())) {
             return Result.error(403, "无权限操作");
         }
-        dogMapper.deleteById(dogId);
-        return Result.success("删除成功", null);
+        try {
+            petDeletionService.deleteDog(dogId);
+            return Result.success("删除成功", null);
+        } catch (Exception e) {
+            return Result.error(500, "删除失败，向量数据未能完成清理: " + e.getMessage());
+        }
     }
 
     @Operation(summary = "编辑我的犬只（仅修改信息，不修改照片特征）")

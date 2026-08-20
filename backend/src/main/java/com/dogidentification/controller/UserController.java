@@ -62,7 +62,11 @@ public class UserController {
     @Operation(summary = "删除用户")
     @DeleteMapping("/{id}")
     public Result<?> deleteUser(@PathVariable Long id) {
-        return userService.deleteUser(id);
+        try {
+            return userService.deleteUser(id);
+        } catch (Exception e) {
+            return Result.error(500, "删除失败，关联宠物向量未能完成清理: " + e.getMessage());
+        }
     }
 
     @Operation(summary = "更新用户角色")

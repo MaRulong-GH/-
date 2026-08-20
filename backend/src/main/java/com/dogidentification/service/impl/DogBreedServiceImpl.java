@@ -44,6 +44,9 @@ public class DogBreedServiceImpl implements DogBreedService {
 
     @Override
     public void delete(Long id) {
+        if (dogBreedMapper.selectById(id) == null) {
+            throw new IllegalArgumentException("犬种不存在或已删除");
+        }
         dogBreedMapper.deleteById(id);
     }
 }

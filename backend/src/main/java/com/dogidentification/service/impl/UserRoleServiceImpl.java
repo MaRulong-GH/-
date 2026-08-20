@@ -47,11 +47,14 @@ public class UserRoleServiceImpl implements UserRoleService {
                 .anyMatch(ur -> ur.getRoleId().equals(role.getId()));
         
         if (!alreadyAssigned) {
-            UserRole userRole = new UserRole();
-            userRole.setUserId(userId);
-            userRole.setRoleId(role.getId());
-            userRole.setCreatedAt(LocalDateTime.now());
-            userRoleMapper.insert(userRole);
+            int restored = userRoleMapper.restoreByUserIdAndRoleId(userId, role.getId());
+            if (restored == 0) {
+                UserRole userRole = new UserRole();
+                userRole.setUserId(userId);
+                userRole.setRoleId(role.getId());
+                userRole.setCreatedAt(LocalDateTime.now());
+                userRoleMapper.insert(userRole);
+            }
         }
     }
 
@@ -63,10 +66,7 @@ public class UserRoleServiceImpl implements UserRoleService {
 
     @Override
     public void removeAllRoles(Long userId) {
-        List<UserRole> userRoles = userRoleMapper.selectByUserId(userId);
-        for (UserRole userRole : userRoles) {
-            userRoleMapper.deleteById(userRole.getId());
-        }
+        userRoleMapper.deleteByUserId(userId);
     }
 
     @Override

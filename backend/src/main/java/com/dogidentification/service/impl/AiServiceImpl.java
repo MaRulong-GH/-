@@ -177,6 +177,48 @@ public class AiServiceImpl implements AiService {
     }
 
     @Override
+    public Map<String, Object> deleteDogVectors(Long dogId) {
+        return deletePetVectors("dog", dogId);
+    }
+
+    @Override
+    public Map<String, Object> deleteCatVectors(Long catId) {
+        return deletePetVectors("cat", catId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> deletePetVectors(String petType, Long petId) {
+        if (petId == null || petId <= 0) {
+            throw new IllegalArgumentException("宠物 ID 必须为正整数");
+        }
+
+        String url = aiServiceUrl + "/milvus/" + petType + "/" + petId;
+        try {
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    url,
+                    HttpMethod.DELETE,
+                    HttpEntity.EMPTY,
+                    Map.class
+            );
+            Map<String, Object> body = response.getBody();
+            if (response.getStatusCode().is2xxSuccessful()
+                    && body != null
+                    && Objects.equals(body.get("code"), 200)) {
+                Object data = body.get("data");
+                Map<String, Object> result = data instanceof Map
+                        ? (Map<String, Object>) data
+                        : Collections.emptyMap();
+                log.info("AI 向量删除成功: type={}, id={}, result={}", petType, petId, result);
+                return result;
+            }
+            throw new RuntimeException("AI 服务未返回成功结果");
+        } catch (Exception e) {
+            log.error("AI 向量删除失败: type={}, id={}", petType, petId, e);
+            throw new RuntimeException("删除宠物向量失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
     public List<String> extractKeyframes(MultipartFile file, int count) {
         throw new UnsupportedOperationException("关键帧提取功能待实现");
     }
