@@ -112,7 +112,7 @@ export default defineComponent({
     openSystemCamera() {
       uni.chooseImage({
         count: 1,
-        sizeType: ['compressed'],
+        sizeType: ['original'],
         sourceType: ['camera'],
         success: (res) => {
           this.capturedImage = res.tempFilePaths[0]
@@ -147,7 +147,7 @@ export default defineComponent({
     chooseFromAlbum() {
       uni.chooseImage({
         count: 1,
-        sizeType: ['compressed'],
+        sizeType: ['original'],
         sourceType: ['album'],
         success: (res) => {
           this.capturedImage = res.tempFilePaths[0]

@@ -1,6 +1,6 @@
 # MySQL 生产测试初始化说明
 
-当前仓库的 `backend/src/main/resources/db/migration/` 目录只有 V2-V18 增量脚本，没有可自动执行的 Flyway/Liquibase 集成，也没有 V1 基线脚本。生产测试新库初始化请使用脚本：
+当前仓库的 `backend/src/main/resources/db/migration/` 目录只有 V2-V19 增量脚本，没有可自动执行的 Flyway/Liquibase 集成，也没有 V1 基线脚本。生产测试新库初始化请使用脚本：
 
 ```bash
 bash scripts/init-production-mysql.sh

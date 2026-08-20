@@ -11,14 +11,16 @@ class Settings(BaseSettings):
 
     # ===== 主模型配置（犬只整体 Re-ID） =====
     USE_FINETUNED_MODEL: bool = True
-    FINETUNED_MODEL_PATH: Optional[str] = r"D:/models/dog_convnext_arcface/dog_feature_extractor25.pth"
+    FINETUNED_MODEL_PATH: Optional[str] = r"E:/models/dog_convnext_arcface/dog_feature_extractor25.pth"
     FEATURE_DIM: int = 512
-    MODEL_NAME: str = "vit"
-    MODEL_PATH: Optional[str] = None  # 预训练 ViT 路径（回退用）
+    # 微调模型不可用时的 ViT 回退来源：MODEL_PATH 优先，未配置时使用 MODEL_NAME。
+    # MODEL_PATH 必须是 Hugging Face 格式的本地模型目录；MODEL_NAME 可以是远程仓库 ID。
+    MODEL_NAME: str = "google/vit-base-patch16-224"
+    MODEL_PATH: Optional[str] = r"E:\models\vit-base-patch16-224"
 
     # ===== 鼻纹模型配置 =====
     NOSE_MODEL_ENABLED: bool = True
-    NOSE_MODEL_PATH: Optional[str] = r"D:/models/train/best_model.pth"
+    NOSE_MODEL_PATH: Optional[str] = r"E:/models/train/best_model.pth"
     NOSE_FEATURE_DIM: int = 512
     NOSE_MILVUS_COLLECTION: str = "dog_nose_features"
     # 鼻纹质量评估阈值
@@ -30,7 +32,7 @@ class Settings(BaseSettings):
     # NOSE_WEIGHT_NONE = 0.0           # 无鼻纹 → 整体 100%（兜底，代码写死）
 
     # ===== 猫只整体 Re-ID（与犬主模型路径解耦）=====
-    CAT_FINETUNED_MODEL_PATH: Optional[str] = r"D:/models/cat_convnext_arcface_kaggle/best_model.pth"
+    CAT_FINETUNED_MODEL_PATH: Optional[str] = r"E:/models/cat_convnext_arcface_kaggle/best_model.pth"
     CAT_FEATURE_DIM: int = 512
     # 猫侧 YOLO：COCO 15=cat；检测失败时用整图
     CAT_USE_DETECTION: bool = True
@@ -48,7 +50,7 @@ class Settings(BaseSettings):
     ALLOWED_VIDEO_TYPES: list = ["video/mp4", "video/avi"]
 
     # Milvus配置
-    MILVUS_HOST: str = "192.168.0.61"
+    MILVUS_HOST: str = "192.168.0.64"
     MILVUS_PORT: int = 19530
     MILVUS_COLLECTION: str = "dog_features"
     # 猫只独立集合（与犬只 Milvus 完全解耦；字段为 cat_id）

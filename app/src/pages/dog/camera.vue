@@ -290,7 +290,7 @@ export default {
       this.cameraCmd = { action: 'stop', ts: Date.now() }
       uni.chooseImage({
         count: 1,
-        sizeType: ['compressed'],
+        sizeType: ['original'],
         sourceType: ['camera'],
         success: (res) => {
           this.autoSnapped = false
@@ -307,7 +307,7 @@ export default {
     chooseFromAlbum() {
       uni.chooseImage({
         count: 1,
-        sizeType: ['compressed'],
+        sizeType: ['original'],
         sourceType: ['album'],
         success: (res) => {
           this.autoSnapped = false

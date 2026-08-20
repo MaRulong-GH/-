@@ -662,6 +662,66 @@ class VectorService:
             "body_weight": 1.0 - cfg_nose_w,
         }
 
+    # ==================== 删除 ====================
+
+    def delete_dog_vectors(self, dog_id: int) -> Dict:
+        """从犬整体与鼻纹集合中物理删除指定犬只的全部向量。"""
+        return self._delete_pet_vectors(
+            pet_id=dog_id,
+            id_field="dog_id",
+            collections=[self.collection, self.nose_collection],
+            pet_label="dog",
+        )
+
+    def delete_cat_vectors(self, cat_id: int) -> Dict:
+        """从猫整体与局部集合中物理删除指定猫只的全部向量。"""
+        return self._delete_pet_vectors(
+            pet_id=cat_id,
+            id_field="cat_id",
+            collections=[self.cat_collection, self.cat_nose_collection],
+            pet_label="cat",
+        )
+
+    def _delete_pet_vectors(
+        self,
+        pet_id: int,
+        id_field: str,
+        collections: List[Optional[Collection]],
+        pet_label: str,
+    ) -> Dict:
+        if pet_id <= 0:
+            raise ValueError("宠物 ID 必须为正整数")
+
+        details = []
+        total_deleted = 0
+        expr = f"{id_field} == {int(pet_id)}"
+
+        for collection in collections:
+            if collection is None:
+                continue
+            result = collection.delete(expr=expr)
+            collection.flush()
+            deleted_count = int(getattr(result, "delete_count", 0) or 0)
+            total_deleted += deleted_count
+            details.append({
+                "collection": collection.name,
+                "deleted_count": deleted_count,
+            })
+
+        logger.info(
+            "Milvus 宠物向量删除完成: type=%s, id=%s, deleted=%s, collections=%s",
+            pet_label,
+            pet_id,
+            total_deleted,
+            [item["collection"] for item in details],
+        )
+        return {
+            "pet_type": pet_label,
+            "pet_id": pet_id,
+            "deleted_count": total_deleted,
+            "collections": details,
+        }
+
     # ==================== 辅助 ====================
 
     def _get_collection(self, collection_type: str) -> Collection:

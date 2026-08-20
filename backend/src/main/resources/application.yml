@@ -61,7 +61,7 @@ spring:
 # AI服务配置
 ai:
   service:
-    url: http://localhost:8000/ai/v1
+    url: http://localhost:8001/ai/v1
     timeout: 30000  # 添加timeout配置
   # 健康自检 GET /check/health：由 ai.service.url 推导根地址后访问 /health（见 FastAPI main.py）
   health:
@@ -103,7 +103,7 @@ file:
 
 # MinIO对象存储配置
 minio:
-  endpoint: http://192.168.0.61:9000
+  endpoint: http://192.168.0.64:9000
   accessKey: minioadmin
   secretKey: minioadmin
   bucketName: dog-identification

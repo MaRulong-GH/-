@@ -89,6 +89,32 @@ async def insert_cat_vectors(request: VectorInsertCatRequest):
         raise HTTPException(status_code=500, detail=f"猫向量插入失败: {str(e)}")
 
 
+@router.delete("/dog/{dog_id}")
+async def delete_dog_vectors(dog_id: int):
+    """按 dog_id 从犬整体与鼻纹集合中删除全部向量。"""
+    if dog_id <= 0:
+        raise HTTPException(status_code=400, detail="dog_id 必须为正整数")
+    try:
+        data = vector_service.delete_dog_vectors(dog_id)
+        return {"code": 200, "message": "犬只向量删除成功", "data": data}
+    except Exception as e:
+        logger.error(f"犬只向量删除失败: dog_id={dog_id}, error={e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"犬只向量删除失败: {str(e)}")
+
+
+@router.delete("/cat/{cat_id}")
+async def delete_cat_vectors(cat_id: int):
+    """按 cat_id 从猫整体与局部集合中删除全部向量。"""
+    if cat_id <= 0:
+        raise HTTPException(status_code=400, detail="cat_id 必须为正整数")
+    try:
+        data = vector_service.delete_cat_vectors(cat_id)
+        return {"code": 200, "message": "猫只向量删除成功", "data": data}
+    except Exception as e:
+        logger.error(f"猫只向量删除失败: cat_id={cat_id}, error={e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"猫只向量删除失败: {str(e)}")
+
+
 @router.post("/search")
 async def search_vectors(request: VectorSearchRequest):
     """

@@ -116,14 +116,24 @@
       <text class="tips-item">• 面部特写：近距离拍摄面部或鼻周（可选）</text>
       <text class="tips-item">• 系统会自动检测照片清晰度</text>
     </view>
+
+    <!-- #ifndef H5 -->
+    <canvas
+      id="imageQualityCanvas"
+      canvas-id="imageQualityCanvas"
+      class="quality-analysis-canvas"
+    ></canvas>
+    <!-- #endif -->
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, getCurrentInstance, onMounted, onUnmounted } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { registerWithMultiImage } from '../../api/cat'
 import { checkImageQuality, type QualityResult } from '../../utils/imageQuality'
+
+const qualityCanvasInstance = getCurrentInstance()?.proxy
 
 interface CatForm {
   name: string
@@ -190,7 +200,7 @@ const openCamera = (mode: 'front' | 'side' | 'nose') => {
 const chooseFromAlbum = (mode: 'front' | 'side' | 'nose') => {
   uni.chooseImage({
     count: 1,
-    sizeType: ['compressed'],
+    sizeType: ['original'],
     sourceType: ['album'],
     success: (res) => {
       applyImage(mode, res.tempFilePaths[0])
@@ -201,13 +211,13 @@ const chooseFromAlbum = (mode: 'front' | 'side' | 'nose') => {
 const applyImage = async (mode: string, imagePath: string) => {
   if (mode === 'front') {
     frontImage.value = imagePath
-    Object.assign(frontQuality, await checkImageQuality(imagePath))
+    Object.assign(frontQuality, await checkImageQuality(imagePath, 'imageQualityCanvas', qualityCanvasInstance))
   } else if (mode === 'side') {
     sideImage.value = imagePath
-    Object.assign(sideQuality, await checkImageQuality(imagePath))
+    Object.assign(sideQuality, await checkImageQuality(imagePath, 'imageQualityCanvas', qualityCanvasInstance))
   } else if (mode === 'nose') {
     noseImage.value = imagePath
-    Object.assign(noseQuality, await checkImageQuality(imagePath))
+    Object.assign(noseQuality, await checkImageQuality(imagePath, 'imageQualityCanvas', qualityCanvasInstance))
   }
 }
 
@@ -438,6 +448,17 @@ onLoad((options) => {
   color: #ef4444;
   margin-top: 12rpx;
   padding-left: 8rpx;
+}
+
+.quality-analysis-canvas {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 200px;
+  height: 200px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .preview-overlay {

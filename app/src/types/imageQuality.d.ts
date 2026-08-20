@@ -6,6 +6,10 @@ declare module '../../utils/imageQuality' {
     score?: number
   }
 
-  export function checkImageQuality(imagePath: string): Promise<QualityResult>
+  export function checkImageQuality(
+    imagePath: string,
+    canvasId?: string,
+    componentInstance?: unknown
+  ): Promise<QualityResult>
 }
 

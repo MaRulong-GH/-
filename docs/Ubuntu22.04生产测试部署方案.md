@@ -142,13 +142,13 @@ Web 管理前端：
 
 - `docker/mysql/init.sql`
 - `backend/src/main/resources/intiMysql.sql`
-- `backend/src/main/resources/db/migration/V2__*.sql` 到 `V18__*.sql`
+- `backend/src/main/resources/db/migration/V2__*.sql` 到 `V19__*.sql`
 
 核查结论：
 
 1. `docker/mysql/init.sql` 只包含基础表：`roles`、`users`、`user_roles`、`dogs`、`registrations`、`search_logs`，不包含后续猫相关表、品种表、`search_records` 等新增结构。
 2. `backend/src/main/resources/intiMysql.sql` 比 `docker/mysql/init.sql` 稍新，但也不是完整最终库结构。
-3. `db/migration/` 下的 V2-V18 脚本覆盖了后续结构演进，包括 `search_records`、`dog_breeds`、`cat_breeds`、`cats`、`cat_registrations`、地址字段、猫用户字段可空等。
+3. `db/migration/` 下的 V2-V19 脚本覆盖了后续结构演进，包括 `search_records`、`dog_breeds`、`cat_breeds`、`cats`、`cat_registrations`、地址字段、猫用户字段可空及逻辑删除字段等。
 4. 后端 `pom.xml` 当前没有 Flyway 或 Liquibase 依赖，`application.yml` 也没有迁移配置，因此这些迁移脚本不会随 Spring Boot 自动执行。
 5. 当前用于 Docker 初始化的 `docker/mysql/init.sql` 不完整，不能作为最终生产初始化脚本单独使用。
 
@@ -705,7 +705,7 @@ sudo ufw status
 4. 上传 AI 模型到 `/opt/identification/models`。
 5. 创建 AI 服务 `.env`。
 6. 启动 MySQL、Redis、RabbitMQ、MinIO、Milvus。
-7. 初始化 MySQL 表结构，按顺序执行基础 SQL 和 V2-V18 迁移。
+7. 初始化 MySQL 表结构，按顺序执行基础 SQL 和 V2-V19 迁移。
 8. 构建并启动 AI 服务，检查 `/health`。
 9. 构建并启动后端，检查 `/api/v1/health` 或 Swagger。
 10. 构建前端并配置 Nginx。

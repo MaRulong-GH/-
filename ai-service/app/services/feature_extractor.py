@@ -100,28 +100,36 @@ class FeatureExtractor:
             logger.warning(f"YOLOv8 加载失败: {e}")
 
     def _load_model(self):
-        """加载主模型（整体 Re-ID）"""
+        """仅根据 Settings 加载主模型（整体 Re-ID），不搜索代码内置路径。"""
         use_finetuned = getattr(settings, "USE_FINETUNED_MODEL", True)
         if not use_finetuned:
+            logger.info("USE_FINETUNED_MODEL=false，使用配置的预训练 ViT")
             return self._load_pretrained_vit()
 
-        finetuned_path = getattr(settings, "FINETUNED_MODEL_PATH", None) or os.environ.get(
-            "FINETUNED_MODEL_PATH", ""
+        finetuned_path = self._normalize_configured_path(
+            getattr(settings, "FINETUNED_MODEL_PATH", None)
         )
-        default_paths = [
-            r"D:\models\dog_convnext_arcface\dog_feature_extractor.pth",
-            r"D:\models\dog_vit_finetuned\dog_feature_extractor.pth",
-        ]
-        if not finetuned_path:
-            for p in default_paths:
-                if os.path.exists(p):
-                    finetuned_path = p
-                    break
-
-        if finetuned_path and os.path.exists(finetuned_path):
+        if finetuned_path and os.path.isfile(finetuned_path):
             return self._load_finetuned_model(finetuned_path)
-        logger.warning("未找到微调模型，回退到预训练 ViT")
+
+        if finetuned_path:
+            logger.warning(
+                "配置的微调模型不存在或不是文件: %s，回退到配置的预训练 ViT",
+                finetuned_path,
+            )
+        else:
+            logger.warning("未配置 FINETUNED_MODEL_PATH，回退到配置的预训练 ViT")
         return self._load_pretrained_vit()
+
+    @staticmethod
+    def _normalize_configured_path(value):
+        """规范化配置中的本地路径；空值保持为 None。"""
+        if value is None:
+            return None
+        path = str(value).strip()
+        if not path:
+            return None
+        return os.path.normpath(os.path.expandvars(os.path.expanduser(path)))
 
     def _load_finetuned_model(self, model_path: str):
         """加载微调模型（自动识别 ViT / ConvNeXt）"""
@@ -150,15 +158,46 @@ class FeatureExtractor:
             return self._load_pretrained_vit()
 
     def _load_pretrained_vit(self):
-        """加载预训练 ViT（回退方案）"""
+        """从 MODEL_PATH 或 MODEL_NAME 加载预训练 ViT（回退方案）。"""
         try:
             from transformers import ViTModel, ViTImageProcessor
-            model_path = getattr(settings, "MODEL_PATH", None) or r"D:\models\vit-base-patch16-224"
-            self.processor = ViTImageProcessor.from_pretrained(model_path)
-            model = ViTModel.from_pretrained(model_path)
+
+            local_model_path = self._normalize_configured_path(
+                getattr(settings, "MODEL_PATH", None)
+            )
+            if local_model_path:
+                if not os.path.isdir(local_model_path):
+                    raise FileNotFoundError(
+                        "MODEL_PATH 配置的本地 ViT 模型目录不存在: "
+                        f"{local_model_path}"
+                    )
+                model_source = local_model_path
+                local_files_only = True
+            else:
+                model_source = str(getattr(settings, "MODEL_NAME", "") or "").strip()
+                if not model_source:
+                    raise RuntimeError(
+                        "未配置预训练 ViT：请在 config.py 或 .env 中设置 "
+                        "MODEL_PATH（本地模型目录）或 MODEL_NAME（Hugging Face 仓库 ID）"
+                    )
+                local_files_only = False
+
+            logger.info(
+                "正在加载预训练 ViT: source=%s, local_only=%s",
+                model_source,
+                local_files_only,
+            )
+            self.processor = ViTImageProcessor.from_pretrained(
+                model_source,
+                local_files_only=local_files_only,
+            )
+            model = ViTModel.from_pretrained(
+                model_source,
+                local_files_only=local_files_only,
+            )
             model.eval()
             model.to(self.device)
-            logger.info(f"预训练 ViT 加载成功: {model_path}")
+            logger.info(f"预训练 ViT 加载成功: {model_source}")
             return model, False, settings.FEATURE_DIM
         except Exception as e:
             logger.error(f"模型加载失败: {str(e)}")
